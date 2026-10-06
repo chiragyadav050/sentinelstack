@@ -41,7 +41,7 @@ class Config:
     ALERT_LOG_PATH = os.environ.get("ALERT_LOG_PATH", os.path.join(BASE_DIR, "logs", "alerts.log"))
 
     APP_ENV = os.environ.get("APP_ENV", "dev").upper()
-    APP_VERSION = os.environ.get("APP_VERSION", "0.6.0")
+    APP_VERSION = os.environ.get("APP_VERSION", "0.5.1")
 
 
 class TestConfig(Config):

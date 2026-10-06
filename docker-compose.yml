@@ -19,12 +19,12 @@ services:
 
   app:
     build: .
-    image: sentinelstack:${APP_VERSION:-0.6.0}
+    image: sentinelstack:${APP_VERSION:-0.5.1}
     env_file: .env
     environment:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
       APP_ENV: ${APP_ENV:-dev}
-      APP_VERSION: ${APP_VERSION:-0.6.0}
+      APP_VERSION: ${APP_VERSION:-0.5.1}
     expose: ["8000"]                 # reachable only through nginx / prometheus
     volumes:
       - app-logs:/app/logs           # security.log + alerts.log -> Fluent Bit (Phase 10)

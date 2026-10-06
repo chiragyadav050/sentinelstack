@@ -23,7 +23,7 @@ DEFAULT_STAGES = [
 
 ENVIRONMENTS = [
     {"name": "DEV", "target": "Docker Compose (local)", "status": "deployed"},
-    {"name": "QA", "target": "AWS EC2 · Terraform · Nginx", "status": "deployed"},
+    {"name": "QA", "target": "AWS EC2 · Terraform (validated)", "status": "iac ready"},
     {"name": "PRE-PROD", "target": "Amazon EKS (Terraform)", "status": "planned"},
     {"name": "PROD", "target": "Amazon EKS (Terraform)", "status": "planned"},
 ]
