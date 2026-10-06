@@ -659,6 +659,7 @@ Run from the `sentinelstack` folder.
 
 | I want to… | Command |
 |---|---|
+| Set everything up on a Mac (one command) | `./scripts/deploy_on_mac.sh` (then `reset` / `status` / `logs` / `stop`) |
 | Run the app quickly (SQLite) | `python scripts/seed.py` then `python run.py` → http://127.0.0.1:5000 |
 | Start the full Docker stack | `docker compose --profile monitoring up -d --no-build` → http://localhost:8080 |
 | See container status | `docker compose ps` |

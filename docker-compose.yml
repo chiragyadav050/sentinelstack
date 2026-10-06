@@ -53,10 +53,13 @@ services:
     volumes:
       - db-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
+      # TCP (127.0.0.1), not the socket: on first boot MySQL runs a temporary init server with
+      # networking off, so this only turns healthy once the real server accepts connections.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
       timeout: 5s
-      retries: 15
+      retries: 30
+      start_period: 20s
     restart: unless-stopped
     networks: [backend]              # internal network: never exposed to the host
 
