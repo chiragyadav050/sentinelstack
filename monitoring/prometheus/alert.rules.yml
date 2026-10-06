@@ -1,0 +1,34 @@
+groups:
+  - name: sentinelstack-security
+    rules:
+      - alert: AttackSpike
+        expr: sum(increase(sentinelstack_security_events_total{event_type=~"SQL_INJECTION|XSS|PATH_TRAVERSAL"}[5m])) > 5
+        for: 0m
+        labels:
+          severity: high
+        annotations:
+          summary: "More than 5 injection/XSS attempts in 5 minutes"
+          description: "Possible automated attack (e.g. SQLMap) against SentinelStack."
+
+      - alert: BruteForceSuspected
+        expr: sum(increase(sentinelstack_security_events_total{event_type="LOGIN_FAILURE"}[5m])) > 10
+        labels:
+          severity: medium
+        annotations:
+          summary: "More than 10 failed logins in 5 minutes"
+
+      - alert: AppDown
+        expr: up{job="sentinelstack-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SentinelStack app is not responding to Prometheus scrapes"
+
+      - alert: HighErrorRate
+        expr: sum(rate(sentinelstack_http_requests_total{status=~"5.."}[5m])) / sum(rate(sentinelstack_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: medium
+        annotations:
+          summary: "More than 5% of requests are failing with 5xx"

@@ -51,7 +51,7 @@
         <div class="bar"><span data-width="{{ (ip.n / max_n * 100)|round|int }}"></span></div></li>
     {% endfor %}
     </ul>
-    <div class="note">{{ icon("server") }}<span>Next phase: Fluent Bit → Elasticsearch → Kibana dashboards + Wazuh SIEM alerting.</span></div>
+    <div class="note">{{ icon("alert") }}<span><strong>{{ alerting.count }} HIGH alerts raised</strong> · webhook {{ "connected" if alerting.webhook else "not configured (logged to alerts.log)" }} · Prometheus rule <span class="mono">AttackSpike</span> armed</span></div>
   </div>
 </section>
 {% endblock %}

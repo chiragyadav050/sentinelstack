@@ -36,8 +36,12 @@ class Config:
     )
     REPORTS_DIR = os.environ.get("REPORTS_DIR", os.path.join(BASE_DIR, "reports"))
 
+    # Alerting: HIGH events -> logs/alerts.log (+ Slack/Discord/Teams webhook if configured)
+    ALERT_WEBHOOK_URL = os.environ.get("ALERT_WEBHOOK_URL", "")
+    ALERT_LOG_PATH = os.environ.get("ALERT_LOG_PATH", os.path.join(BASE_DIR, "logs", "alerts.log"))
+
     APP_ENV = os.environ.get("APP_ENV", "dev").upper()
-    APP_VERSION = os.environ.get("APP_VERSION", "0.5.0")
+    APP_VERSION = os.environ.get("APP_VERSION", "0.6.0")
 
 
 class TestConfig(Config):
@@ -47,3 +51,4 @@ class TestConfig(Config):
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     WTF_CSRF_ENABLED = False
     SECURITY_LOG_PATH = os.path.join(BASE_DIR, "logs", "security-test.log")
+    ALERT_LOG_PATH = os.path.join(BASE_DIR, "logs", "alerts-test.log")
