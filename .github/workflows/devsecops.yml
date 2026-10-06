@@ -90,14 +90,14 @@ jobs:
       - name: Build image
         run: docker build -t $IMAGE:${{ github.sha }} .
       - name: Trivy - report all severities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           format: json
           output: trivy.json
           exit-code: "0"
       - name: Trivy - gate on fixable CRITICAL
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           severity: CRITICAL
