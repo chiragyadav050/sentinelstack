@@ -1,0 +1,162 @@
+name: DevSecOps Pipeline
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "release/**"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: sentinelstack
+
+jobs:
+  secret-scan:
+    name: 1 · Secret detection (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Gitleaks (full git history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4 detect --source /repo \
+            --config /repo/.gitleaks.toml --report-format json --report-path /repo/gitleaks.json --redact
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: gitleaks-report, path: gitleaks.json }
+
+  sast:
+    name: 2 · SAST (Bandit + SonarQube)
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install bandit==1.7.10
+      - name: Bandit (fail on MEDIUM or HIGH)
+        run: bandit -r app -f json -o bandit.json --severity-level medium
+      - name: SonarQube scan (runs when SONAR_TOKEN secret is set)
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v3
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bandit-report, path: bandit.json }
+
+  sca:
+    name: 3 · Dependency scan (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pip-audit==2.7.3
+      - name: pip-audit (fail on any known CVE)
+        run: pip-audit -r requirements.txt -f json -o pip-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pip-audit-report, path: pip-audit.json }
+
+  test:
+    name: 4 · Unit & security tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - run: mkdir -p logs && pytest -q --junitxml=junit.xml --cov=app --cov-report=xml --cov-report=term
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            junit.xml
+            coverage.xml
+
+  build-and-scan:
+    name: 5 · Docker build, Trivy & SBOM
+    needs: [secret-scan, sast, sca, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t $IMAGE:${{ github.sha }} .
+      - name: Trivy - report all severities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: json
+          output: trivy.json
+          exit-code: "0"
+      - name: Trivy - gate on fixable CRITICAL
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+      - name: SBOM (Syft, CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}:${{ github.sha }}
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false
+      - run: docker save $IMAGE:${{ github.sha }} | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-and-reports
+          path: |
+            trivy.json
+            sbom.cdx.json
+            image.tar.gz
+          retention-days: 3
+
+  dast:
+    name: 6 · DAST (OWASP ZAP) + SQLMap
+    needs: build-and-scan
+    runs-on: ubuntu-latest
+    env:
+      SEED_ADMIN_PASSWORD: Ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: image-and-reports }
+      - name: Start the scanned image
+        run: |
+          gunzip -c image.tar.gz | docker load
+          docker run -d --name app -p 8000:8000 -e SECRET_KEY="$(openssl rand -hex 32)" \
+            -e DATABASE_URL=sqlite:////tmp/ci.db -e SEED_ADMIN_PASSWORD $IMAGE:${{ github.sha }}
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/healthz && break; sleep 2; done
+          docker exec app python scripts/seed.py > /dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install sqlmap
+      - name: SQLMap + ZAP baseline
+        env:
+          BASE: http://localhost:8000
+          ZAP_DOCKER_ARGS: --network host
+        run: bash scripts/run_dast.sh
+      - name: Fail on HIGH ZAP findings or a confirmed SQL injection
+        run: |
+          python -c "import json,sys; s={x['key']:x for x in json.load(open('reports/summary.json'))['stages']}; bad=[k for k in ('zap','sqlmap') if s.get(k,{}).get('status')=='failed']; print(s.get('zap'), s.get('sqlmap')); sys.exit(1 if bad else 0)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dast-reports
+          path: |
+            reports/zap.html
+            reports/zap.json
+            reports/sqlmap.log
+
+  # Phase 6 deploys to the QA environment on EC2 via scripts/deploy_ec2.sh (Terraform + SSH).
+  # Phase 7-8 will move this to an approved, OIDC-authenticated job: kubectl apply -k k8s/overlays/<env>.

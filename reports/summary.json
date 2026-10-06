@@ -1,0 +1,63 @@
+{
+  "generated_at": "07 Oct 2026, 00:13",
+  "totals": {
+    "passed": 8,
+    "warning": 1
+  },
+  "stages": [
+    {
+      "key": "gitleaks",
+      "status": "passed",
+      "findings": 0,
+      "detail": "No secrets in source"
+    },
+    {
+      "key": "bandit",
+      "status": "passed",
+      "findings": 0,
+      "detail": "High 0 \u00b7 Medium 0 \u00b7 Low 0"
+    },
+    {
+      "key": "pip_audit",
+      "status": "passed",
+      "findings": 0,
+      "detail": "23 packages clean"
+    },
+    {
+      "key": "tests",
+      "status": "passed",
+      "findings": 0,
+      "detail": "27/27 tests passed"
+    },
+    {
+      "key": "docker",
+      "status": "passed",
+      "findings": 0,
+      "detail": "Multi-stage, non-root image"
+    },
+    {
+      "key": "trivy",
+      "status": "warning",
+      "findings": 169,
+      "detail": "Crit 0 \u00b7 High 44 \u00b7 Med 63 \u00b7 Low 62"
+    },
+    {
+      "key": "sbom",
+      "status": "passed",
+      "findings": 120,
+      "detail": "120 components (CycloneDX)"
+    },
+    {
+      "key": "zap",
+      "status": "passed",
+      "findings": 0,
+      "detail": "High 0 \u00b7 Medium 0 \u00b7 Low 0 \u00b7 Info 6"
+    },
+    {
+      "key": "sqlmap",
+      "status": "passed",
+      "findings": 0,
+      "detail": "No injectable parameters \u00b7 WAF blocked payloads (HTTP 403)"
+    }
+  ]
+}

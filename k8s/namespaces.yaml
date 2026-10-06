@@ -1,0 +1,24 @@
+# One namespace per environment; Pod Security Admission enforces the "restricted" profile.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: qa
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: preprod
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod
+  labels: { pod-security.kubernetes.io/enforce: restricted }

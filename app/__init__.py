@@ -34,6 +34,11 @@ def create_app(config_class=Config):
 
     with app.app_context():
         db.create_all()
+        # gunicorn --preload runs this once in the master; drop pooled connections so forked
+        # workers open their own MySQL sockets instead of sharing the parent's.
+        # (Not for SQLite: disposing would discard an in-memory test database.)
+        if db.engine.url.get_backend_name() != "sqlite":
+            db.engine.dispose()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     return app

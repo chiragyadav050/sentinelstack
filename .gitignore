@@ -14,3 +14,8 @@ reports/*
 infra/terraform/.terraform/
 infra/terraform/*.tfstate*
 infra/terraform/*.tfvars
+# Terraform state, providers and generated SSH keys (any stack)
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/keys/

@@ -1,0 +1,150 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sentinelstack
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentinelstack-config
+data:
+  APP_ENV: dev
+  MAX_FAILED_LOGINS: "5"
+  LOCKOUT_MINUTES: "15"
+  SESSION_COOKIE_SECURE: "true"
+---
+# Secrets are NOT stored in Git: External Secrets Operator syncs them from AWS Secrets Manager (key vault).
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: sentinelstack-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  target:
+    name: sentinelstack-secrets
+  data:
+    - secretKey: SECRET_KEY
+      remoteRef: { key: sentinelstack/app, property: secret_key }
+    - secretKey: DATABASE_URL
+      remoteRef: { key: sentinelstack/app, property: database_url }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sentinelstack
+  labels: { app: sentinelstack }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: sentinelstack }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: sentinelstack }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: sentinelstack
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: sentinelstack:0.5.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: sentinelstack-config }
+            - secretRef: { name: sentinelstack-secrets }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          volumeMounts:
+            - { name: logs, mountPath: /app/logs }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: logs, emptyDir: {} }   # tailed by Fluent Bit DaemonSet (Phase 10)
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentinelstack
+spec:
+  selector: { app: sentinelstack }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sentinelstack
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [sentinelstack.example.com]
+      secretName: sentinelstack-tls
+  rules:
+    - host: sentinelstack.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: sentinelstack, port: { name: http } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: sentinelstack
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: sentinelstack }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+# Zero-trust networking: only the ingress controller may reach the pods; pods may only reach DNS + MySQL.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sentinelstack
+spec:
+  podSelector:
+    matchLabels: { app: sentinelstack }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: ingress-nginx }
+      ports: [{ port: 8000 }]
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 3306, protocol: TCP }]
