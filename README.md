@@ -121,6 +121,30 @@ OWASP ZAP 0 high / 0 medium / 0 low · SQLMap: no injectable parameters, 143 pay
 
 ## 6. Quick start
 
+### On a Mac: one command
+
+Install [Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/), then:
+
+```bash
+gh repo clone chiragyadav050/sentinelstack     # or: git clone https://github.com/chiragyadav050/sentinelstack.git
+cd sentinelstack
+./scripts/deploy_on_mac.sh
+```
+
+The script starts Docker if needed, creates `.env` with random secrets, picks a free port, builds and starts
+Nginx + app + MySQL + Prometheus + Grafana, loads demo data, checks health, opens the browser and prints the
+admin login. Other commands:
+
+| Command | What it does |
+|---|---|
+| `./scripts/deploy_on_mac.sh reset` | fresh demo data (also clears login lockouts) |
+| `./scripts/deploy_on_mac.sh status` | show containers and the URL |
+| `./scripts/deploy_on_mac.sh logs` | follow the app logs |
+| `./scripts/deploy_on_mac.sh stop` | stop everything (data is kept) |
+
+Options: `SEED_ADMIN_PASSWORD='<password>' ./scripts/deploy_on_mac.sh` to choose the admin password on first run;
+`NO_MONITORING=1` to skip Prometheus and Grafana.
+
 ### Option A: fastest (no Docker, uses SQLite)
 
 ```bash
