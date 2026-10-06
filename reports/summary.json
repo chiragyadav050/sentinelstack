@@ -1,9 +1,8 @@
 {
-  "generated_at": "06 Oct 2026, 22:45",
+  "generated_at": "07 Oct 2026, 00:13",
   "totals": {
-    "passed": 5,
-    "warning": 2,
-    "planned": 1
+    "passed": 8,
+    "warning": 1
   },
   "stages": [
     {
@@ -20,15 +19,15 @@
     },
     {
       "key": "pip_audit",
-      "status": "warning",
-      "findings": 8,
-      "detail": "8 CVEs in click, cryptography, flask"
+      "status": "passed",
+      "findings": 0,
+      "detail": "23 packages clean"
     },
     {
       "key": "tests",
       "status": "passed",
       "findings": 0,
-      "detail": "25/25 tests passed"
+      "detail": "27/27 tests passed"
     },
     {
       "key": "docker",
@@ -39,8 +38,8 @@
     {
       "key": "trivy",
       "status": "warning",
-      "findings": 177,
-      "detail": "Crit 0 \u00b7 High 47 \u00b7 Med 63 \u00b7 Low 65"
+      "findings": 169,
+      "detail": "Crit 0 \u00b7 High 44 \u00b7 Med 63 \u00b7 Low 62"
     },
     {
       "key": "sbom",
@@ -50,8 +49,15 @@
     },
     {
       "key": "zap",
-      "status": "planned",
-      "detail": "Baseline scan job defined in CI"
+      "status": "passed",
+      "findings": 0,
+      "detail": "High 0 \u00b7 Medium 0 \u00b7 Low 0 \u00b7 Info 6"
+    },
+    {
+      "key": "sqlmap",
+      "status": "passed",
+      "findings": 0,
+      "detail": "No injectable parameters \u00b7 WAF blocked payloads (HTTP 403)"
     }
   ]
 }

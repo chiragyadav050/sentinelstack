@@ -45,7 +45,12 @@ def main():
 
     print("== Brute force (6 wrong passwords) ==")
     for attempt in range(1, 7):
-        page = opener.open(args.base + "/login", timeout=10).read().decode()
+        try:
+            page = opener.open(args.base + "/login", timeout=10).read().decode()
+        except urllib.error.HTTPError as err:
+            # Behind Nginx the login endpoint is rate-limited before the app even sees the request.
+            print(f"  attempt {attempt}: HTTP {err.code} (RATE-LIMITED by Nginx)")
+            continue
         token = re.search(r'name="csrf_token" type="hidden" value="([^"]+)"', page)
         data = urllib.parse.urlencode({
             "csrf_token": token.group(1) if token else "",
@@ -56,7 +61,14 @@ def main():
             resp = opener.open(args.base + "/login", data=data, timeout=10)
             print(f"  attempt {attempt}: HTTP {resp.status} (rejected)")
         except urllib.error.HTTPError as err:
-            print(f"  attempt {attempt}: HTTP {err.code} {'(LOCKED OUT)' if err.code == 429 else ''}")
+            body = err.read().decode(errors="replace")
+            if err.code == 429 and "Too many failed attempts" in body:
+                verdict = "(LOCKED OUT by app)"
+            elif err.code == 429:
+                verdict = "(RATE-LIMITED by Nginx)"
+            else:
+                verdict = ""
+            print(f"  attempt {attempt}: HTTP {err.code} {verdict}")
     print("Done - open /security to see the events.")
 
 
