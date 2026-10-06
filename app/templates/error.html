@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block shell %}
+<div class="auth-wrap single">
+  <div class="card auth-card center">
+    <div class="error-code {{ 'danger' if code == 403 }}">{{ icon("shield" if code == 403 else "alert") }} {{ code }}</div>
+    <h3>{{ "Request blocked" if code == 403 else "Something's not right" }}</h3>
+    <p class="muted">{{ message }}</p>
+    <p class="muted small">This event has been logged and forwarded to the security team.</p>
+    <a class="btn btn-ghost" href="{{ url_for('main.dashboard') }}">Back to dashboard</a>
+  </div>
+</div>
+{% endblock %}

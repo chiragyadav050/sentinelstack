@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block subheading %}Workload overview and live security posture{% endblock %}
+{% block content %}
+<section class="kpis">
+  <div class="kpi"><span class="kpi-ico indigo">{{ icon("users") }}</span><div><small>Total employees</small><strong>{{ stats.employees }}</strong><span class="trend up">CRUD via REST API</span></div></div>
+  <div class="kpi"><span class="kpi-ico green">{{ icon("check") }}</span><div><small>Active staff</small><strong>{{ stats.active }}</strong><span class="trend">{{ ((stats.active / stats.employees * 100) if stats.employees else 0)|round|int }}% of workforce</span></div></div>
+  <div class="kpi"><span class="kpi-ico red">{{ icon("shield") }}</span><div><small>Attacks blocked</small><strong>{{ stats.attacks_blocked }}</strong><span class="trend down">SQLi · XSS · traversal</span></div></div>
+  <div class="kpi"><span class="kpi-ico amber">{{ icon("lock") }}</span><div><small>Failed logins</small><strong>{{ stats.login_failures }}</strong><span class="trend">brute-force monitored</span></div></div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-head"><h3>Employees by department</h3><span class="tag">{{ "MySQL" if config.SQLALCHEMY_DATABASE_URI.startswith("mysql") else "SQLite · dev" }}</span></div>
+    <div class="chart-box xl"><canvas id="deptChart"></canvas></div>
+    <script type="application/json" id="deptData">{{ {"labels": by_dept.keys()|list, "values": by_dept.values()|list}|tojson }}</script>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Pipeline health</h3><a class="link" href="{{ url_for('main.pipeline') }}">Open pipeline {{ icon("arrow") }}</a></div>
+    <ul class="stage-list">
+      {% for s in pipeline.stages %}
+      <li>
+        <span class="stage-status s-{{ s.status|replace(' ', '-') }}">{{ icon("check" if s.status == "passed" else "alert" if s.status == "warning" else "x" if s.status == "failed" else "clock") }}</span>
+        <div><strong>{{ s.name }}</strong><small>{{ s.tool }}</small></div>
+        <span class="pill p-{{ s.status|replace(' ', '-') }}">{{ s.status }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h3>Recently added employees</h3><a class="btn btn-primary sm" href="{{ url_for('main.employee_create') }}">{{ icon("plus") }} Add employee</a></div>
+  <table class="table">
+    <thead><tr><th>Name</th><th>Department</th><th>Title</th><th>Status</th><th>Added</th></tr></thead>
+    <tbody>
+    {% for e in recent %}
+      <tr><td><span class="avatar sm">{{ e.name.split()|map('first')|join|upper }}</span>{{ e.name }}</td><td>{{ e.department }}</td><td>{{ e.role }}</td>
+      <td><span class="pill st-{{ e.status|lower|replace(' ', '-') }}">{{ e.status }}</span></td><td class="muted">{{ e.created_at.strftime("%d %b %Y") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

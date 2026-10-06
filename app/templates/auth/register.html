@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block shell %}
+<div class="auth-wrap single">
+  <section class="auth-panel">
+    <form method="post" class="card auth-card" novalidate>
+      <div class="brand">{{ icon("shield") }}<span><strong>Sentinel</strong>Stack</span></div>
+      <h3>Create account</h3>
+      {% include "_flash.html" %}
+      {{ form.hidden_tag() }}
+      {% for field in [form.username, form.email, form.password, form.confirm_password] %}
+      <label>{{ field.label.text }}{{ field() }}
+        {% for err in field.errors %}<span class="field-error">{{ err }}</span>{% endfor %}
+      </label>
+      {% endfor %}
+      <button class="btn btn-primary block" type="submit">Create account</button>
+      <p class="muted small center">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block shell %}
+<div class="auth-wrap">
+  <section class="auth-hero">
+    <div class="brand big">{{ icon("shield") }}<span><strong>Sentinel</strong>Stack</span></div>
+    <h2>Security built into every stage of delivery.</h2>
+    <p class="muted">An enterprise DevSecOps platform for secure cloud-native application delivery.</p>
+    <ul class="hero-list">
+      <li>{{ icon("key", "ico accent") }}<div><strong>Shift-left scanning</strong><span>Gitleaks, SAST, SCA and Trivy on every push</span></div></li>
+      <li>{{ icon("radar", "ico accent") }}<div><strong>Runtime threat detection</strong><span>SQL injection, XSS and brute-force blocked and logged</span></div></li>
+      <li>{{ icon("cloud", "ico accent") }}<div><strong>Cloud-native delivery</strong><span>Docker, Terraform and Kubernetes on Amazon EKS</span></div></li>
+    </ul>
+    <div class="hero-foot muted small">UPES · B.Tech CSE (CCVT) · Major Project 2026</div>
+  </section>
+  <section class="auth-panel">
+    <form method="post" class="card auth-card" novalidate>
+      <h3>Sign in</h3>
+      <p class="muted">Use your SentinelStack account to continue.</p>
+      {% include "_flash.html" %}
+      {{ form.hidden_tag() }}
+      <label>Username{{ form.username(autocomplete="username", placeholder="e.g. admin") }}</label>
+      <label>Password{{ form.password(autocomplete="current-password", placeholder="••••••••••") }}</label>
+      <button class="btn btn-primary block" type="submit">{{ icon("lock") }} Sign in securely</button>
+      <p class="muted small center">No account? <a href="{{ url_for('auth.register') }}">Create one</a></p>
+      <div class="auth-badges">
+        <span>{{ icon("check", "ico ok") }} bcrypt hashing</span>
+        <span>{{ icon("check", "ico ok") }} CSRF protected</span>
+        <span>{{ icon("check", "ico ok") }} Lockout after 5 fails</span>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

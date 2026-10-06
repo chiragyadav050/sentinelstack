@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block subheading %}Server-side validation + CSRF token on every write{% endblock %}
+{% block content %}
+<form method="post" class="card form-card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="form-grid">
+  {% for field in [form.name, form.email, form.department, form.role, form.status] %}
+    <label>{{ field.label.text }}{{ field() }}
+      {% for err in field.errors %}<span class="field-error">{{ err }}</span>{% endfor %}
+    </label>
+  {% endfor %}
+  </div>
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="{{ url_for('main.employees') }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </div>
+</form>
+{% endblock %}
