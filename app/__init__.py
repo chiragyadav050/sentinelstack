@@ -1,5 +1,6 @@
 """SentinelStack - secure Flask application used as the workload of the DevSecOps platform."""
 import logging
+import time
 
 from flask import Flask, jsonify, render_template, request
 
@@ -33,7 +34,7 @@ def create_app(config_class=Config):
     _register_error_handlers(app)
 
     with app.app_context():
-        db.create_all()
+        _create_schema_with_retry(app)
         # gunicorn --preload runs this once in the master; drop pooled connections so forked
         # workers open their own MySQL sockets instead of sharing the parent's.
         # (Not for SQLite: disposing would discard an in-memory test database.)
@@ -42,6 +43,21 @@ def create_app(config_class=Config):
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     return app
+
+
+def _create_schema_with_retry(app, attempts=30, delay=2):
+    """Create tables, waiting for the database if it is still starting (e.g. MySQL's first boot)."""
+    from sqlalchemy.exc import OperationalError
+
+    for attempt in range(1, attempts + 1):
+        try:
+            db.create_all()
+            return
+        except OperationalError:
+            if attempt == attempts:
+                raise
+            app.logger.warning("Database not ready (attempt %d/%d), retrying in %ds", attempt, attempts, delay)
+            time.sleep(delay)
 
 
 def _register_error_handlers(app):
