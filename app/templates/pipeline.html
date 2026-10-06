@@ -11,7 +11,7 @@
   <div class="flow">
     {% for s in pipeline.stages %}
     <div class="flow-step f-{{ s.status|replace(' ', '-') }}">
-      <span class="flow-ico">{{ icon({"gitleaks":"key","bandit":"bug","pip_audit":"box","tests":"check","docker":"box","trivy":"radar","sbom":"file","zap":"globe"}[s.key]) }}</span>
+      <span class="flow-ico">{{ icon({"gitleaks":"key","bandit":"bug","pip_audit":"box","tests":"check","docker":"box","trivy":"radar","sbom":"file","zap":"globe","sqlmap":"bug"}[s.key]) }}</span>
       <strong>{{ s.name }}</strong>
       <small>{{ s.tool }}</small>
       <span class="pill p-{{ s.status|replace(' ', '-') }}">{{ s.status }}</span>
