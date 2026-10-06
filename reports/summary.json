@@ -1,0 +1,57 @@
+{
+  "generated_at": "06 Oct 2026, 22:45",
+  "totals": {
+    "passed": 5,
+    "warning": 2,
+    "planned": 1
+  },
+  "stages": [
+    {
+      "key": "gitleaks",
+      "status": "passed",
+      "findings": 0,
+      "detail": "No secrets in source"
+    },
+    {
+      "key": "bandit",
+      "status": "passed",
+      "findings": 0,
+      "detail": "High 0 \u00b7 Medium 0 \u00b7 Low 0"
+    },
+    {
+      "key": "pip_audit",
+      "status": "warning",
+      "findings": 8,
+      "detail": "8 CVEs in click, cryptography, flask"
+    },
+    {
+      "key": "tests",
+      "status": "passed",
+      "findings": 0,
+      "detail": "25/25 tests passed"
+    },
+    {
+      "key": "docker",
+      "status": "passed",
+      "findings": 0,
+      "detail": "Multi-stage, non-root image"
+    },
+    {
+      "key": "trivy",
+      "status": "warning",
+      "findings": 177,
+      "detail": "Crit 0 \u00b7 High 47 \u00b7 Med 63 \u00b7 Low 65"
+    },
+    {
+      "key": "sbom",
+      "status": "passed",
+      "findings": 120,
+      "detail": "120 components (CycloneDX)"
+    },
+    {
+      "key": "zap",
+      "status": "planned",
+      "detail": "Baseline scan job defined in CI"
+    }
+  ]
+}
