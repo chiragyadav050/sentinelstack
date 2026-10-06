@@ -17,12 +17,13 @@ DEFAULT_STAGES = [
     {"key": "docker", "name": "Docker Build", "tool": "Docker", "status": "pending"},
     {"key": "trivy", "name": "Container Scan", "tool": "Trivy", "status": "pending"},
     {"key": "sbom", "name": "SBOM", "tool": "Syft", "status": "pending"},
-    {"key": "zap", "name": "DAST", "tool": "OWASP ZAP", "status": "planned"},
+    {"key": "zap", "name": "DAST", "tool": "OWASP ZAP", "status": "pending"},
+    {"key": "sqlmap", "name": "SQLi Attack Test", "tool": "SQLMap", "status": "pending"},
 ]
 
 ENVIRONMENTS = [
     {"name": "DEV", "target": "Docker Compose (local)", "status": "deployed"},
-    {"name": "QA", "target": "Kubernetes namespace: qa", "status": "manifests ready"},
+    {"name": "QA", "target": "AWS EC2 · Terraform · Nginx", "status": "deployed"},
     {"name": "PRE-PROD", "target": "Amazon EKS (Terraform)", "status": "planned"},
     {"name": "PROD", "target": "Amazon EKS (Terraform)", "status": "planned"},
 ]

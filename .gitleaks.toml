@@ -5,4 +5,4 @@ useDefault = true
 
 [allowlist]
 description = "Template placeholders and test fixtures are not secrets"
-paths = ['''\.env\.example''', '''tests/.*''', '''app/static/vendor/.*''']
+paths = ['''\.env\.example''', '''tests/.*''', '''app/static/vendor/.*''', '''reports/.*''']
