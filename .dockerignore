@@ -1,0 +1,13 @@
+.git
+.github
+.env
+*.db
+logs
+reports
+tests
+infra
+k8s
+docs
+monitoring
+__pycache__
+.pytest_cache
