@@ -1,10 +1,12 @@
-Flask==3.0.3
+# Pinned versions; bumped after pip-audit flagged CVEs in flask 3.0.3, cryptography 43.0.1 and click 8.1.8 (cryptography re-bumped to 50.0.0 for PYSEC-2026-3552).
+Flask==3.1.3
+click==8.3.3
 Flask-SQLAlchemy==3.1.1
 Flask-Login==0.6.3
 Flask-WTF==1.2.1
 WTForms[email]==3.1.2
 bcrypt==4.2.0
 PyMySQL==1.1.1
-cryptography==43.0.1
+cryptography==50.0.0
 prometheus-client==0.21.0
 gunicorn==23.0.0
