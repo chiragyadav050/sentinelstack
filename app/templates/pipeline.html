@@ -11,7 +11,7 @@
   <div class="flow">
     {% for s in pipeline.stages %}
     <div class="flow-step f-{{ s.status|replace(' ', '-') }}">
-      <span class="flow-ico">{{ icon({"gitleaks":"key","bandit":"bug","pip_audit":"box","tests":"check","docker":"box","trivy":"radar","sbom":"file","zap":"globe"}[s.key]) }}</span>
+      <span class="flow-ico">{{ icon({"gitleaks":"key","bandit":"bug","pip_audit":"box","tests":"check","docker":"box","trivy":"radar","sbom":"file","zap":"globe","sqlmap":"bug"}[s.key]) }}</span>
       <strong>{{ s.name }}</strong>
       <small>{{ s.tool }}</small>
       <span class="pill p-{{ s.status|replace(' ', '-') }}">{{ s.status }}</span>
@@ -39,10 +39,10 @@
     <div class="card-head"><h3>Environment promotion</h3><span class="tag">Kubernetes / EKS</span></div>
     <div class="envs">
       {% for env in pipeline.environments %}
-      <div class="env-card e-{{ env.status|replace(' ', '-') }}">
+      <div class="env-card e-{{ env.status|lower|replace(' ', '-') }}">
         <span class="env-name">{{ env.name }}</span>
         <small>{{ env.target }}</small>
-        <span class="pill p-{{ env.status|replace(' ', '-') }}">{{ env.status }}</span>
+        <span class="pill p-{{ env.status|lower|replace(' ', '-') }}">{{ env.status }}</span>
       </div>
       {% if not loop.last %}<span class="flow-arrow">{{ icon("arrow") }}</span>{% endif %}
       {% endfor %}

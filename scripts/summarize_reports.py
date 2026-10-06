@@ -81,9 +81,32 @@ def sbom():
     return {"key": "sbom", "status": "passed" if n else "failed", "findings": n, "detail": f"{n} components (CycloneDX)"}
 
 
+def zap():
+    data = _load("zap.json")
+    if data is None:
+        return None
+    risk = Counter(int(a["riskcode"]) for site in data.get("site", []) for a in site.get("alerts", []))
+    status = "failed" if risk[3] else "warning" if risk[2] else "passed"
+    return {"key": "zap", "status": status, "findings": risk[3] + risk[2] + risk[1],
+            "detail": f"High {risk[3]} · Medium {risk[2]} · Low {risk[1]} · Info {risk[0]}"}
+
+
+def sqlmap():
+    path = os.path.join(REPORTS, "sqlmap.log")
+    if not os.path.exists(path):
+        return None
+    log = open(path, encoding="utf-8", errors="replace").read()
+    if "is vulnerable" in log or "sqlmap identified the following injection point" in log:
+        return {"key": "sqlmap", "status": "failed", "findings": 1, "detail": "Injection point found"}
+    blocked = log.count("403")
+    detail = "No injectable parameters"
+    if "WAF/IPS" in log or blocked:
+        detail += " · WAF blocked payloads (HTTP 403)"
+    return {"key": "sqlmap", "status": "passed", "findings": 0, "detail": detail}
+
+
 def main():
-    stages = [s for s in (gitleaks(), bandit(), pip_audit(), tests(), docker(), trivy(), sbom()) if s]
-    stages.append({"key": "zap", "status": "planned", "detail": "Baseline scan job defined in CI"})
+    stages = [s for s in (gitleaks(), bandit(), pip_audit(), tests(), docker(), trivy(), sbom(), zap(), sqlmap()) if s]
     totals = Counter(s["status"] for s in stages)
     summary = {"generated_at": datetime.now().strftime("%d %b %Y, %H:%M"), "totals": dict(totals), "stages": stages}
     with open(os.path.join(REPORTS, "summary.json"), "w", encoding="utf-8") as fh:

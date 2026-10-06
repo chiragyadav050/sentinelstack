@@ -13,6 +13,9 @@ REQUEST_LATENCY = Histogram(
 SECURITY_EVENTS = Counter(
     "sentinelstack_security_events_total", "Security events detected", ["event_type", "severity"]
 )
+ALERTS_SENT = Counter(
+    "sentinelstack_alerts_total", "Security alerts raised", ["channel", "result"]
+)
 
 
 def init_metrics(app):

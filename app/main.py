@@ -116,8 +116,10 @@ def security_center():
     )
     events = SecurityEvent.query.order_by(SecurityEvent.timestamp.desc()).limit(12).all()
     timeline = _hourly_timeline()
+    alerting = {"count": severity.get("HIGH", 0), "webhook": bool(current_app.config["ALERT_WEBHOOK_URL"])}
     return render_template(
-        "security/center.html", counts=counts, severity=severity, top_ips=top_ips, events=events, timeline=timeline
+        "security/center.html", counts=counts, severity=severity, top_ips=top_ips, events=events,
+        timeline=timeline, alerting=alerting,
     )
 
 
