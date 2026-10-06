@@ -9,6 +9,7 @@ from flask import current_app, request
 from ..extensions import db
 from ..metrics import SECURITY_EVENTS
 from ..models import SecurityEvent
+from .alerts import notify
 
 _logger = logging.getLogger("sentinelstack.security")
 
@@ -64,4 +65,5 @@ def record_event(event_type, severity, detail, username=None, blocked=False):
             }
         )
     )
+    notify(event)
     return event
