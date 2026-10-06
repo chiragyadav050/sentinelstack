@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}CI/CD Pipeline{% endblock %}
+{% block heading %}DevSecOps Pipeline{% endblock %}
+{% block subheading %}GitHub Actions · security gates on every push to <span class="mono">develop</span> and <span class="mono">main</span>{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h3>Latest run</h3>
+    <span class="muted small">{% if pipeline.generated_at %}Reports generated {{ pipeline.generated_at }}{% else %}No scan reports yet - run scripts/run_security_scans.sh{% endif %}</span>
+  </div>
+  <div class="flow">
+    {% for s in pipeline.stages %}
+    <div class="flow-step f-{{ s.status|replace(' ', '-') }}">
+      <span class="flow-ico">{{ icon({"gitleaks":"key","bandit":"bug","pip_audit":"box","tests":"check","docker":"box","trivy":"radar","sbom":"file","zap":"globe"}[s.key]) }}</span>
+      <strong>{{ s.name }}</strong>
+      <small>{{ s.tool }}</small>
+      <span class="pill p-{{ s.status|replace(' ', '-') }}">{{ s.status }}</span>
+    </div>
+    {% if not loop.last %}<span class="flow-arrow">{{ icon("arrow") }}</span>{% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-head"><h3>Scan findings</h3><span class="tag">reports/</span></div>
+    <table class="table compact">
+      <thead><tr><th>Stage</th><th>Tool</th><th class="right">Findings</th><th>Result</th></tr></thead>
+      <tbody>
+      {% for s in pipeline.stages %}
+        <tr><td>{{ s.name }}</td><td class="muted">{{ s.tool }}</td>
+          <td class="right mono">{{ s.findings if s.findings is defined else "-" }}</td>
+          <td class="small">{{ s.detail or "-" }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Environment promotion</h3><span class="tag">Kubernetes / EKS</span></div>
+    <div class="envs">
+      {% for env in pipeline.environments %}
+      <div class="env-card e-{{ env.status|replace(' ', '-') }}">
+        <span class="env-name">{{ env.name }}</span>
+        <small>{{ env.target }}</small>
+        <span class="pill p-{{ env.status|replace(' ', '-') }}">{{ env.status }}</span>
+      </div>
+      {% if not loop.last %}<span class="flow-arrow">{{ icon("arrow") }}</span>{% endif %}
+      {% endfor %}
+    </div>
+    <div class="note">{{ icon("cloud") }}<span>Infrastructure defined in <span class="mono">infra/terraform</span> (VPC, EKS, IAM) and <span class="mono">k8s/overlays/*</span> - applied in Phase 7-8.</span></div>
+  </div>
+</section>
+{% endblock %}

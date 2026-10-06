@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Security Center{% endblock %}
+{% block heading %}Security Center{% endblock %}
+{% block subheading %}Application-layer threat detection · events streamed to logs/security.log for Wazuh &amp; Kibana{% endblock %}
+{% block content %}
+<section class="kpis">
+  <div class="kpi"><span class="kpi-ico red">{{ icon("bug") }}</span><div><small>SQL injection blocked</small><strong>{{ counts.get("SQL_INJECTION", 0) }}</strong><span class="trend down">HIGH severity</span></div></div>
+  <div class="kpi"><span class="kpi-ico amber">{{ icon("alert") }}</span><div><small>XSS / traversal blocked</small><strong>{{ counts.get("XSS", 0) + counts.get("PATH_TRAVERSAL", 0) }}</strong><span class="trend">payload signatures</span></div></div>
+  <div class="kpi"><span class="kpi-ico indigo">{{ icon("lock") }}</span><div><small>Login failures</small><strong>{{ counts.get("LOGIN_FAILURE", 0) }}</strong><span class="trend">credential attacks</span></div></div>
+  <div class="kpi"><span class="kpi-ico green">{{ icon("shield") }}</span><div><small>Accounts locked</small><strong>{{ counts.get("ACCOUNT_LOCKOUT", 0) }}</strong><span class="trend up">brute-force stopped</span></div></div>
+</section>
+
+<section class="grid-3-1">
+  <div class="card">
+    <div class="card-head"><h3>Threat activity · last 12 hours</h3><span class="tag live"><span class="dot"></span>Live</span></div>
+    <div class="chart-box tall"><canvas id="timelineChart"></canvas></div>
+    <script type="application/json" id="timelineData">{{ timeline|tojson }}</script>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>By severity</h3></div>
+    <div class="chart-box tall"><canvas id="severityChart"></canvas></div>
+    <script type="application/json" id="severityData">{{ severity|tojson }}</script>
+  </div>
+</section>
+
+<section class="grid-3-1">
+  <div class="card">
+    <div class="card-head"><h3>Recent security events</h3><a class="link" href="{{ url_for('api.security_events') }}">JSON API {{ icon("arrow") }}</a></div>
+    <table class="table compact">
+      <thead><tr><th>Time (UTC)</th><th>Event</th><th>Severity</th><th>Source IP</th><th>Detail</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for ev in events %}
+        <tr>
+          <td class="muted mono">{{ ev.timestamp.strftime("%H:%M:%S") }}</td>
+          <td><strong>{{ ev.event_type|replace("_", " ")|title }}</strong></td>
+          <td><span class="sev sev-{{ ev.severity|lower }}">{{ ev.severity }}</span></td>
+          <td class="mono">{{ ev.source_ip }}</td>
+          <td class="mono trunc" title="{{ ev.detail }}">{{ ev.detail }}</td>
+          <td>{% if ev.blocked %}<span class="pill p-failed">Blocked</span>{% else %}<span class="pill">Logged</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Top offending IPs</h3></div>
+    <ul class="ip-list">
+    {% set max_n = (top_ips[0].n if top_ips else 1) %}
+    {% for ip in top_ips %}
+      <li><div class="ip-row"><span class="mono">{{ ip.source_ip }}</span><strong>{{ ip.n }}</strong></div>
+        <div class="bar"><span data-width="{{ (ip.n / max_n * 100)|round|int }}"></span></div></li>
+    {% endfor %}
+    </ul>
+    <div class="note">{{ icon("server") }}<span>Next phase: Fluent Bit → Elasticsearch → Kibana dashboards + Wazuh SIEM alerting.</span></div>
+  </div>
+</section>
+{% endblock %}

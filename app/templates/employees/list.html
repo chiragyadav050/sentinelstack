@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Employees{% endblock %}
+{% block heading %}Employees{% endblock %}
+{% block subheading %}Protected workload · every query parameterised · every input inspected{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <form class="search" method="get">
+      {{ icon("search") }}<input name="q" value="{{ q }}" placeholder="Search by name, department or title">
+    </form>
+    <a class="btn btn-primary sm" href="{{ url_for('main.employee_create') }}">{{ icon("plus") }} Add employee</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Status</th><th class="right">Actions</th></tr></thead>
+    <tbody>
+    {% for e in employees %}
+      <tr>
+        <td><span class="avatar sm">{{ e.name.split()|map('first')|join|upper }}</span>{{ e.name }}</td>
+        <td class="muted">{{ e.email }}</td>
+        <td>{{ e.department }}</td>
+        <td>{{ e.role }}</td>
+        <td><span class="pill st-{{ e.status|lower|replace(' ', '-') }}">{{ e.status }}</span></td>
+        <td class="right actions">
+          <a class="icon-btn" href="{{ url_for('main.employee_edit', emp_id=e.id) }}" title="Edit">{{ icon("edit") }}</a>
+          {% if current_user.is_admin %}
+          <form method="post" action="{{ url_for('main.employee_delete', emp_id=e.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-btn danger" title="Delete">{{ icon("trash") }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted center">No employees match "{{ q }}".</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small table-foot">{{ employees|length }} records · data served from {{ "MySQL" if config.SQLALCHEMY_DATABASE_URI.startswith("mysql") else "SQLite (local dev)" }}</p>
+</div>
+{% endblock %}
