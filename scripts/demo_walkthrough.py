@@ -220,14 +220,14 @@ def finish(demo: Demo) -> None:
 STEPS = [
     Step("GitHub Actions - 9 security gates",
          "Every push runs Gitleaks, Bandit, pip-audit, tests, Docker build, Trivy, SBOM, ZAP and SQLMap. "
-         "A failed gate fails the build. (AC2, AC3)", github_actions),
+         "A failed gate fails the build. (FR-01 to FR-04, AC1 to AC3)", github_actions),
     Step("Log in to SentinelStack",
          "This is the protected application: Flask + MySQL behind Nginx, with an in-app WAF.", app_login),
     Step("Promotion gates (policy-as-code)",
          "Scan results feed policy/security-gates.yml. DEV and QA are allowed, PRE-PROD warns, PROD is BLOCKED "
-         "by HIGH CVEs in the base image - production tolerates zero without a risk acceptance. (AC7, E8)", pipeline_gates),
+         "by HIGH CVEs in the base image - production tolerates zero without a risk acceptance. (FR-05, AC4, E4)", pipeline_gates),
     Step("E7 - cost of security",
-         "We measured it from real CI runs: the security jobs take about 83 % of runner time. (AC10, E7)", pipeline_e7),
+         "We measured it from real CI runs: the security jobs take about 83 % of runner time. (E7, AC6)", pipeline_e7),
     Step("WAF blocks SQL injection",
          "I search for ' OR 1=1 -- and the in-app WAF answers 403 and records the attack. (E6)", waf_block),
     Step("Attack simulation",

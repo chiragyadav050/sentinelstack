@@ -59,19 +59,19 @@ every screen to `../sentinelstack-demo-screenshots/`: these are your backup slid
 
 | # | Show | Do | Say (SRS mapping) |
 |---|---|---|---|
-| 1 | **GitHub Actions run** | Open the latest run and expand the job list | "Every push runs 9 security gates: Gitleaks, Bandit, pip-audit, tests, Docker build, Trivy, SBOM, ZAP and SQLMap. A failed gate fails the build." (FR Security Scanning, AC2-AC3) |
-| 2 | **App → CI/CD Pipeline page** | Scroll to *Promotion gates* | "The results feed a policy-as-code file. DEV, QA and PRE-PROD are allowed. **PROD is blocked**: Trivy found 44 HIGH CVEs in the Debian base image, and production tolerates zero unless a signed, expiring risk acceptance exists." (AC7, E8, *production uses the strictest policy*). The latest GitHub run shows 54 (new CVEs are published every day, which is why the gate is re-evaluated on every run): PRE-PROD is still promoted but with a **WARN** (limit 50), PROD stays **BLOCKED**. |
-| 3 | Same page, **E7 card** | Point at the numbers | "We measured the cost: the security jobs take about 83 % of CI runner time, roughly 5 min instead of 1 min per run. DAST is the most expensive part." (AC10, E7) |
+| 1 | **GitHub Actions run** | Open the latest run and expand the job list | "Every push runs 9 security gates: Gitleaks, Bandit, pip-audit, tests, Docker build, Trivy, SBOM, ZAP and SQLMap. A failed gate fails the build." (FR-01 to FR-04, AC1 to AC3) |
+| 2 | **App → CI/CD Pipeline page** | Scroll to *Promotion gates* | "The results feed a policy-as-code file. DEV, QA and PRE-PROD are allowed. **PROD is blocked**: Trivy found 44 HIGH CVEs in the Debian base image, and production tolerates zero unless a signed, expiring risk acceptance exists." (FR-05, AC4, E4: *production uses the strictest policy*). The latest GitHub run shows 54 (new CVEs are published every day, which is why the gate is re-evaluated on every run): PRE-PROD is still promoted but with a **WARN** (limit 50), PROD stays **BLOCKED**. |
+| 3 | Same page, **E7 card** | Point at the numbers | "We measured the cost: the security jobs take about 83 % of CI runner time, roughly 5 min instead of 1 min per run. DAST is the most expensive part." (E7, AC6) |
 | 4 | **App → Employees** | Search `' OR 1=1 --` | "The in-app WAF blocks SQL injection with HTTP 403 and records it." (E6) |
 | 5 | **Terminal** | `python3 scripts/simulate_attacks.py --base http://127.0.0.1:8081` (**run it twice**) | "This simulates an attacker: SQLi, XSS, path traversal and brute force. All are blocked, and Nginx rate-limits the login." |
 | 6 | **App → Security Center** | Refresh | "Every attack: time, severity, source IP, payload." |
-| 7 | **Grafana** | Point at *Attacks blocked*, *Security events per minute*, *403* line | "Prometheus scrapes the app every 15 s; this dashboard is provisioned as code." (14.1) |
+| 7 | **Grafana** | Point at *Attacks blocked*, *Security events per minute*, *403* line | "Prometheus scrapes the app every 15 s; this dashboard is provisioned as code." (FR-11) |
 | 8 | **Prometheus /alerts** | `AttackSpike` is firing (red) | "Alert rules fire automatically on an attack spike." |
 | 9 | **Terminal** | `docker compose exec app sh -c id` | "Now someone gets a shell inside the production container..." |
-| 10 | **Kibana SIEM dashboard** | Refresh (time range: last 24h) | "Fluent Bit ships app, Nginx, Falco and Wazuh logs into one Elasticsearch. **Falco** caught the shell in the container. **Wazuh** correlated the attacks: *automated SQL-injection scan, likely SQLMap* (level 13), *sustained web attack*, *account lockout*, each mapped to **MITRE ATT&CK** (T1190, T1110, T1059)." (13.3, 14.2, 14.3, E9, E10) |
-| 11 | **Terminal** (cloud layer) | `./scripts/cloud_demo.sh` (SNS, then Puppet; ~2 min) | "On AWS, HIGH alerts go to **Amazon SNS** and the team gets an e-mail. Here, the same code publishes to SNS on LocalStack." (CAD brief) |
-| 12 | **Terminal** | (same script, second half) | "**Puppet** configures servers identically per environment; the second run makes 0 changes, which proves it is idempotent." (CAD brief) |
-| 13 | **Editor** | `infra/terraform/aws-eb/` | "Elastic Beanstalk + CloudFront + SNS are Terraform, validated but not deployed: we have no AWS account." |
+| 10 | **Kibana SIEM dashboard** | Refresh (time range: last 24h) | "Fluent Bit ships app, Nginx, Falco and Wazuh logs into one Elasticsearch. **Falco** caught the shell in the container. **Wazuh** correlated the attacks: *automated SQL-injection scan, likely SQLMap* (level 13), *sustained web attack*, *account lockout*, each mapped to **MITRE ATT&CK** (T1190, T1110, T1059)." (FR-11, FR-12, E10) |
+| 11 | **Terminal** (cloud layer) | `./scripts/cloud_demo.sh` (SNS, then Puppet; ~2 min) | "On AWS, HIGH alerts go to **Amazon SNS** and the team gets an e-mail. Here, the same code publishes to SNS on LocalStack." (FR-10, E8) |
+| 12 | **Terminal** | (same script, second half) | "**Puppet** configures servers identically per environment; the second run makes 0 changes, which proves it is idempotent." (FR-09, E9) |
+| 13 | **Editor** | `infra/terraform/aws-eb/` | "Elastic Beanstalk + CloudFront + SNS are Terraform, validated but not deployed: we have no AWS account." (FR-07, FR-08) |
 
 ### Optional extra experiments (if asked)
 
@@ -96,7 +96,7 @@ every screen to `../sentinelstack-demo-screenshots/`: these are your backup slid
 | Jenkins | `Jenkinsfile` written; GitHub Actions is the executed orchestrator |
 | Suricata | **Proposed** |
 
-The SRS (§5.2, §18) requires exactly this labelling: nothing unimplemented is called validated.
+The updated SRS (§5.2, acceptance criterion 6) requires exactly this labelling: nothing unimplemented is called validated.
 
 ## 5. Cloud-layer commands
 
@@ -133,17 +133,15 @@ Details: [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md). Release gates: [SECURITY_GA
 | Laptop is slow | Skip the SIEM: `./scripts/deploy_on_mac.sh stop && ./scripts/deploy_on_mac.sh` (app + Grafana only) and show Kibana screenshots. |
 | Everything is broken | `./scripts/deploy_on_mac.sh stop && ./scripts/deploy_on_mac.sh siem` |
 
-## 7. SRS acceptance criteria → evidence
+## 7. Updated SRS acceptance criteria → evidence
 
-| AC | Evidence to show |
-|---|---|
-| 1 Versioned in Git/GitHub | Repo, Git Flow branches, tags `v0.5.0`, `v0.5.1` |
-| 2 CI/CD runs automatically | GitHub Actions on every push / PR |
-| 3 Secret, code, dependency, container controls | Gitleaks, Bandit (+SonarQube optional), pip-audit (+Dependency-Check optional), Trivy |
-| 4 Dynamic testing on an authorised app | OWASP ZAP baseline + authenticated SQLMap in CI, against our own container |
-| 5 Controlled issues detected | WAF 403s, Wazuh alerts, Falco events, Trivy 44 HIGH, Gitleaks on `.env` |
-| 6 Findings traceable to tool + stage | `reports/summary.json`, `reports/promotion.json` (per-gate reasons), CI artifacts |
-| 7 Gates influence promotion | PROD **blocked** by policy; promote jobs skip in CI |
-| 8 DEV/QA/PRE-PROD/PROD represented | Pipeline page environment cards, Kustomize overlays, Puppet Hiera per env |
-| 9 Components labelled | §4 above and README §4 |
-| 10 Quantitative evaluation | E7: security jobs ≈ 83 % of runner time (`reports/overhead.json`) |
+| AC | Evidence to show | Status |
+|---|---|---|
+| 1 Code, IaC, Puppet versioned; CI/CD triggers | Repo, Git Flow branches, tags `v0.5.0`/`v0.5.1`, GitHub Actions on every push/PR | ✅ |
+| 2 Secret, static, dependency, container checks with evidence | Gitleaks, Bandit, pip-audit, Trivy + CI artifacts (SonarQube, Dependency-Check need tokens) | 🟡 |
+| 3 ZAP + SQLMap on authorized environments | CI job 6 against our own container in the runner | ✅ |
+| 4 Gates enforce DEV → QA → PRE-PROD → PROD | Promotion matrix on `/pipeline`; `promote-prod` skipped in CI | ✅ |
+| 5 Beanstalk, CloudFront, SNS, Puppet integrated + documented | `./scripts/cloud_demo.sh`; Terraform in `infra/terraform/aws-eb` (validated, not deployed) | 🟡 |
+| 6 Honest labels + quantitative metrics | §4 above, README §4.1; E7 ≈ 83 % (`reports/overhead.json`) | ✅ |
+
+Full FR-01 to FR-12 and E1 to E10 traceability: README §4.1.
