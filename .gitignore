@@ -10,6 +10,8 @@ venv/
 logs/
 reports/*
 !reports/summary.json
+!reports/promotion.json
+!reports/overhead.json
 !reports/.gitkeep
 infra/terraform/.terraform/
 infra/terraform/*.tfstate*
@@ -19,3 +21,5 @@ infra/terraform/*.tfvars
 **/*.tfstate
 **/*.tfstate.*
 **/keys/
+# Elastic Beanstalk source bundles built by scripts/package_eb.sh
+dist/

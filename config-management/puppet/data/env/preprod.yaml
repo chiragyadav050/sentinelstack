@@ -1,0 +1,19 @@
+---
+# preprod - production rehearsal: prod-like settings and strict hardening, monitoring still on.
+sentinelstack::app_env: preprod
+sentinelstack::repo_branch: main
+sentinelstack::compose_profiles: [monitoring]
+sentinelstack::log_level: INFO
+sentinelstack::http_port: 80
+sentinelstack::session_cookie_secure: true       # TLS terminates at CloudFront
+
+sentinelstack::hardening::profile_name: strict
+sentinelstack::hardening::ssh_rate_limit: true
+sentinelstack::hardening::ssh_permit_root_login: "no"
+sentinelstack::hardening::ssh_max_auth_tries: 3
+sentinelstack::hardening::ssh_allow_tcp_forwarding: true   # Grafana tunnel, as in qa
+sentinelstack::hardening::fail2ban_maxretry: 3
+sentinelstack::hardening::fail2ban_bantime: 1h
+sentinelstack::hardening::fail2ban_bantime_increment: true
+sentinelstack::hardening::fail2ban_sshd_mode: aggressive
+sentinelstack::hardening::auto_reboot: false               # reboots are rehearsed by hand

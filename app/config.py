@@ -39,6 +39,12 @@ class Config:
     # Alerting: HIGH events -> logs/alerts.log (+ Slack/Discord/Teams webhook if configured)
     ALERT_WEBHOOK_URL = os.environ.get("ALERT_WEBHOOK_URL", "")
     ALERT_LOG_PATH = os.environ.get("ALERT_LOG_PATH", os.path.join(BASE_DIR, "logs", "alerts.log"))
+    # Amazon SNS: HIGH events are also published to this topic (Terraform output `sns_topic_arn`).
+    # Empty = SNS disabled. Credentials come from the instance role (Elastic Beanstalk) or the
+    # standard AWS_* environment variables - never from this file.
+    SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
+    SNS_ENDPOINT_URL = os.environ.get("SNS_ENDPOINT_URL", "")  # LocalStack demo: http://localstack:4566
+    AWS_REGION = os.environ.get("AWS_REGION", "ap-south-1")
 
     APP_ENV = os.environ.get("APP_ENV", "dev").upper()
     APP_VERSION = os.environ.get("APP_VERSION", "0.5.1")
@@ -52,3 +58,5 @@ class TestConfig(Config):
     WTF_CSRF_ENABLED = False
     SECURITY_LOG_PATH = os.path.join(BASE_DIR, "logs", "security-test.log")
     ALERT_LOG_PATH = os.path.join(BASE_DIR, "logs", "alerts-test.log")
+    SNS_TOPIC_ARN = ""  # tests opt in explicitly; never pick up a real topic from the shell
+    SNS_ENDPOINT_URL = ""

@@ -1,0 +1,11 @@
+# <%= $sentinelstack::hardening::header %>
+# Loaded via "Include /etc/ssh/sshd_config.d/*.conf"; named 10-* so it wins over 50-cloud-init.conf.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PubkeyAuthentication yes
+PermitRootLogin <%= $sentinelstack::hardening::ssh_permit_root_login %>
+MaxAuthTries <%= $sentinelstack::hardening::ssh_max_auth_tries %>
+LoginGraceTime 30
+X11Forwarding no
+AllowTcpForwarding <%= $sentinelstack::hardening::ssh_allow_tcp_forwarding ? { true => 'local', default => 'no' } %>
