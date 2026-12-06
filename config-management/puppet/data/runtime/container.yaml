@@ -1,0 +1,10 @@
+---
+# Selected by FACTER_sentinelstack_runtime=container (scripts/puppet_demo.sh).
+# A throwaway Docker container has no systemd, no firewall and no Docker daemon, so Puppet manages
+# only what can exist there: the service user, /opt/sentinelstack, .env, the systemd unit file and
+# the hardening config files. The manifests are identical to a real host; only these toggles differ.
+sentinelstack::manage_packages: false
+sentinelstack::manage_service: false
+sentinelstack::manage_repo: false
+sentinelstack::hardening::manage_firewall: false
+sentinelstack::allow_placeholder_secrets: true   # demo data only - the container is deleted afterwards

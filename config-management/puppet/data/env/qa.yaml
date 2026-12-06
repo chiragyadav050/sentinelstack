@@ -1,0 +1,13 @@
+---
+# qa - shared test server: monitoring on, INFO logs, "baseline" hardening from common.yaml.
+sentinelstack::app_env: qa
+sentinelstack::repo_branch: develop
+sentinelstack::compose_profiles: [monitoring]
+sentinelstack::log_level: INFO
+sentinelstack::http_port: 80
+sentinelstack::session_cookie_secure: false      # plain HTTP on the QA box
+
+# Baseline hardening; SSH TCP forwarding stays on so testers can tunnel to Grafana
+# (ssh -L 3000:127.0.0.1:3000), which compose binds to localhost only.
+sentinelstack::hardening::profile_name: baseline
+sentinelstack::hardening::ssh_allow_tcp_forwarding: true

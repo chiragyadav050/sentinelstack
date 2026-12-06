@@ -2,14 +2,17 @@
 # SentinelStack - one-command local deployment for macOS (Apple Silicon or Intel).
 #
 #   ./scripts/deploy_on_mac.sh            build + start everything (first run also seeds demo data)
+#   ./scripts/deploy_on_mac.sh siem       same, plus Fluent Bit -> Elasticsearch -> Kibana, Wazuh SIEM and Falco
 #   ./scripts/deploy_on_mac.sh reset      wipe demo data and re-seed (also clears login lockouts)
 #   ./scripts/deploy_on_mac.sh status     show containers and URLs
 #   ./scripts/deploy_on_mac.sh logs       follow the app logs (Ctrl+C to exit)
 #   ./scripts/deploy_on_mac.sh stop       stop everything (data is kept)
+#   ./scripts/deploy_on_mac.sh wipe       delete all SentinelStack containers + data volumes (asks first)
 #
 # Options (environment variables):
 #   SEED_ADMIN_PASSWORD=...   choose the admin password on first run (default: random, printed at the end)
 #   NO_MONITORING=1           skip Prometheus + Grafana (lighter)
+#   WITH_SIEM=1               same as the 'siem' command (needs ~3 GB of Docker memory, ~6 GB of disk for images)
 #
 # Requires: Docker Desktop for Mac. Written for the bash 3.2 that ships with macOS.
 set -euo pipefail
@@ -25,6 +28,11 @@ die()  { printf '  \033[31m✘ %s\033[0m\n' "$*" >&2; exit 1; }
 
 PROFILE_ARGS="--profile monitoring"
 [ "${NO_MONITORING:-0}" = "1" ] && PROFILE_ARGS=""
+WITH_SIEM="${WITH_SIEM:-0}"
+case "$CMD" in siem) WITH_SIEM=1; CMD=up ;; esac
+# stop/status/logs must also see the SIEM containers if they are running
+case "$CMD" in up|deploy|start) ;; *) [ -n "$(docker ps -q --filter name=sentinelstack-wazuh-1 2>/dev/null)" ] && WITH_SIEM=1 ;; esac
+[ "$WITH_SIEM" = "1" ] && PROFILE_ARGS="--profile monitoring --profile siem"
 
 compose() { docker compose $PROFILE_ARGS "$@"; }
 
@@ -73,12 +81,53 @@ port_in_use() {
 }
 
 # ---------------------------------------------------------------- .env
+PROJECT_VOLUMES="sentinelstack_db-data sentinelstack_grafana-data sentinelstack_app-logs sentinelstack_nginx-logs sentinelstack_es-data sentinelstack_wazuh-logs sentinelstack_falco-events sentinelstack_fluentbit-state"
+
+# Remove every SentinelStack container and data volume (demo data only; asks first).
+wipe_data() {
+  local reason="$1" answer=""
+  warn "$reason"
+  if [ ! -t 0 ]; then
+    die "Run './scripts/deploy_on_mac.sh wipe' in a terminal to delete the old SentinelStack data, then retry."
+  fi
+  printf '  Delete ALL SentinelStack containers and data volumes (demo data, logs, dashboards)? [y/N] '
+  read -r answer
+  case "$answer" in y|Y|yes|YES) ;; *) die "Nothing deleted." ;; esac
+  local ids
+  ids="$(docker ps -aq --filter label=com.docker.compose.project=sentinelstack)"
+  [ -n "$ids" ] && docker rm -f $ids >/dev/null
+  for v in $PROJECT_VOLUMES; do docker volume rm "$v" >/dev/null 2>&1 || true; done
+  ok "Old SentinelStack containers and volumes removed"
+}
+
+# A database volume created with other credentials makes MySQL skip initialisation, so the app
+# then fails with "Access denied". That happens when .env is new but the volume is not.
+check_stale_volume() {
+  if docker volume inspect sentinelstack_db-data >/dev/null 2>&1; then
+    wipe_data "A SentinelStack database from an earlier install exists, but its .env (passwords) is gone."
+  fi
+}
+
+# Keep the configured port, unless something other than our own Nginx is listening on it.
+check_port() {
+  local port
+  port="$(env_value HTTP_PORT)"; port="${port:-8080}"
+  if port_in_use "$port" && [ -z "$(docker ps -q --filter name=sentinelstack-nginx-1)" ]; then
+    local new=$((port + 1))
+    while port_in_use "$new"; do new=$((new + 1)); done
+    warn "Port $port is used by another program - switching SentinelStack to $new"
+    sed -i '' "s/^HTTP_PORT=.*/HTTP_PORT=${new}/" .env
+  fi
+}
+
 create_env() {
   if [ -f .env ]; then
     ok ".env already exists - keeping your secrets"
+    check_port
     return
   fi
   command -v openssl >/dev/null 2>&1 || die "openssl not found (it ships with macOS)."
+  check_stale_volume
   local port=8080
   while port_in_use "$port"; do
     warn "Port $port is busy, trying $((port + 1))"
@@ -125,8 +174,19 @@ wait_healthy() {
 }
 
 seed() {
-  compose exec -T app python scripts/seed.py 2>/dev/null | grep -v -i "password" || true
+  local out
+  out="$(compose exec -T app python scripts/seed.py 2>&1)" \
+    || { echo "$out" | grep -v -i "password" | tail -20; die "Seeding failed (output above)."; }
+  echo "$out" | grep -i "^Seeded" || true
   ok "Demo data loaded (14 employees + 12h of security events)"
+}
+
+# True when the admin user is missing - e.g. an earlier run created .env but died before seeding.
+needs_seed() {
+  ! compose exec -T app python -c 'from app import create_app
+from app.models import User
+with create_app().app_context():
+    raise SystemExit(0 if User.query.filter_by(username="admin").first() else 1)' >/dev/null 2>&1
 }
 
 summary() {
@@ -139,6 +199,11 @@ summary() {
   if [ -n "$PROFILE_ARGS" ]; then
     echo "  Prometheus ..... http://127.0.0.1:9090   (alert rules: /alerts)"
     echo "  Grafana ........ http://127.0.0.1:3000   (admin / value of GF_SECURITY_ADMIN_PASSWORD in .env)"
+  fi
+  if [ "$WITH_SIEM" = "1" ]; then
+    echo "  Kibana (SIEM) .. http://127.0.0.1:5601/app/dashboards#/view/ss-siem-dashboard"
+    echo "  Wazuh alerts ... docker compose exec wazuh tail -f /var/ossec/logs/alerts/alerts.log"
+    echo "  Falco events ... docker compose logs -f falco"
   fi
   echo
   echo "  Attack demo (log in FIRST):  python3 scripts/simulate_attacks.py --base http://127.0.0.1:${url##*:}"
@@ -156,8 +221,12 @@ do_up() {
   compose up -d --build || warn "Containers are still starting - waiting for them..."
   wait_healthy
   compose up -d >/dev/null 2>&1 || true   # start anything that was waiting on the app (nginx)
-  if [ "$FIRST_RUN" = "1" ]; then seed; else ok "Existing data kept (use 'reset' for fresh demo data)"; fi
+  if [ "$FIRST_RUN" = "1" ] || needs_seed; then seed; else ok "Existing data kept (use 'reset' for fresh demo data)"; fi
   curl -fsS "$(app_url)/healthz" >/dev/null && ok "Nginx → app → MySQL verified at $(app_url)/healthz"
+  if [ "$WITH_SIEM" = "1" ]; then
+    bold "Configuring Kibana (data views, saved searches, SIEM dashboard)..."
+    ./scripts/siem_setup.sh || warn "Kibana setup did not finish - rerun ./scripts/siem_setup.sh in a minute"
+  fi
   summary
   if command -v open >/dev/null 2>&1; then open "$(app_url)" || true; fi
 }
@@ -168,5 +237,6 @@ case "$CMD" in
   status) compose ps; echo; echo "App: $(app_url)" ;;
   logs)   compose logs -f app ;;
   stop|down) compose down && ok "Stopped (data volumes kept). Start again with ./scripts/deploy_on_mac.sh" ;;
-  *) die "Unknown command '$CMD'. Use: up | reset | status | logs | stop" ;;
+  wipe)   check_docker; wipe_data "This deletes the SentinelStack database, logs and dashboards (your .env is kept)." ;;
+  *) die "Unknown command '$CMD'. Use: up | siem | reset | status | logs | stop | wipe" ;;
 esac

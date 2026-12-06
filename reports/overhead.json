@@ -1,0 +1,225 @@
+{
+  "schema": "sentinelstack.overhead/v1",
+  "experiment": "E7 - baseline vs security-enabled CI/CD execution time",
+  "generated_at": "2026-12-06T20:22:45+00:00",
+  "workflow": "devsecops.yml",
+  "runs_requested": 10,
+  "runs_analysed": 8,
+  "window": {
+    "from": "2026-10-06T19:02:53Z",
+    "to": "2026-10-06T20:28:03Z"
+  },
+  "method": {
+    "source": "GitHub Actions REST API (gh api): successful workflow runs, their jobs and step timings",
+    "baseline": "checkout, unit tests, docker build (and job set-up) - work a plain CI/CD pipeline runs anyway",
+    "security": "Gitleaks, Bandit/SAST, pip-audit/SCA, Trivy, Syft SBOM, image hand-off to DAST, ZAP + SQLMap, Dependency-Check, promotion policy gate",
+    "mixed_job_split": "steps matching 'trivy|sbom|syft|grype|docker save|upload-artifact' count as security, the rest as baseline",
+    "wall_clock_overhead": "(execution span - estimated baseline-only critical path) / baseline critical path; queue gaps between jobs are not in the baseline estimate, so this slightly over-states overhead"
+  },
+  "summary": {
+    "total_runner_min": {
+      "mean": 5.81,
+      "median": 5.74
+    },
+    "baseline_runner_min": {
+      "mean": 0.99,
+      "median": 0.97
+    },
+    "security_runner_min": {
+      "mean": 4.82,
+      "median": 4.78
+    },
+    "security_share_pct": {
+      "mean": 82.92,
+      "median": 83.3
+    },
+    "wall_clock_min": {
+      "mean": 5.04,
+      "median": 5.0
+    },
+    "execution_span_min": {
+      "mean": 4.99,
+      "median": 4.96
+    },
+    "baseline_critical_path_min": {
+      "mean": 0.99,
+      "median": 0.97
+    },
+    "wall_clock_overhead_pct": {
+      "mean": 407.8,
+      "median": 401.81
+    }
+  },
+  "per_job": [
+    {
+      "name": "1 \u00b7 Secret detection (Gitleaks)",
+      "category": "security",
+      "runs": 8,
+      "mean_s": 11.1,
+      "median_s": 10.5,
+      "mean_security_s": 11.1
+    },
+    {
+      "name": "2 \u00b7 SAST (Bandit + SonarQube)",
+      "category": "security",
+      "runs": 8,
+      "mean_s": 34.2,
+      "median_s": 32.5,
+      "mean_security_s": 34.2
+    },
+    {
+      "name": "3 \u00b7 Dependency scan (pip-audit)",
+      "category": "security",
+      "runs": 8,
+      "mean_s": 20.9,
+      "median_s": 20.5,
+      "mean_security_s": 20.9
+    },
+    {
+      "name": "4 \u00b7 Unit & security tests",
+      "category": "baseline",
+      "runs": 8,
+      "mean_s": 32.0,
+      "median_s": 32.5,
+      "mean_security_s": 0.0
+    },
+    {
+      "name": "5 \u00b7 Docker build, Trivy & SBOM",
+      "category": "mixed",
+      "runs": 8,
+      "mean_s": 83.5,
+      "median_s": 84.0,
+      "mean_security_s": 55.9
+    },
+    {
+      "name": "6 \u00b7 DAST (OWASP ZAP) + SQLMap",
+      "category": "security",
+      "runs": 8,
+      "mean_s": 166.9,
+      "median_s": 168.0,
+      "mean_security_s": 166.9
+    }
+  ],
+  "runs": [
+    {
+      "id": 37526657291,
+      "branch": "feature/app",
+      "event": "push",
+      "started_at": "2026-10-06T20:28:03Z",
+      "total_runner_min": 5.68,
+      "baseline_runner_min": 1.07,
+      "security_runner_min": 4.62,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 81.23,
+      "wall_clock_min": 4.78,
+      "execution_span_min": 4.73,
+      "baseline_critical_path_min": 1.07,
+      "wall_clock_overhead_pct": 343.75
+    },
+    {
+      "id": 37520206164,
+      "branch": "feature/app",
+      "event": "push",
+      "started_at": "2026-10-06T19:36:12Z",
+      "total_runner_min": 5.7,
+      "baseline_runner_min": 0.85,
+      "security_runner_min": 4.85,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 85.09,
+      "wall_clock_min": 5.0,
+      "execution_span_min": 4.95,
+      "baseline_critical_path_min": 0.85,
+      "wall_clock_overhead_pct": 482.35
+    },
+    {
+      "id": 37520089536,
+      "branch": "develop",
+      "event": "push",
+      "started_at": "2026-10-06T19:35:18Z",
+      "total_runner_min": 5.72,
+      "baseline_runner_min": 0.93,
+      "security_runner_min": 4.78,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 83.67,
+      "wall_clock_min": 5.42,
+      "execution_span_min": 5.38,
+      "baseline_critical_path_min": 0.93,
+      "wall_clock_overhead_pct": 476.79
+    },
+    {
+      "id": 37520088697,
+      "branch": "feature/deploy-on-mac",
+      "event": "push",
+      "started_at": "2026-10-06T19:35:17Z",
+      "total_runner_min": 5.52,
+      "baseline_runner_min": 0.88,
+      "security_runner_min": 4.63,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 83.99,
+      "wall_clock_min": 4.98,
+      "execution_span_min": 4.93,
+      "baseline_critical_path_min": 0.88,
+      "wall_clock_overhead_pct": 458.49
+    },
+    {
+      "id": 37520088663,
+      "branch": "main",
+      "event": "push",
+      "started_at": "2026-10-06T19:35:17Z",
+      "total_runner_min": 6.28,
+      "baseline_runner_min": 1.12,
+      "security_runner_min": 5.17,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 82.23,
+      "wall_clock_min": 5.18,
+      "execution_span_min": 5.13,
+      "baseline_critical_path_min": 1.12,
+      "wall_clock_overhead_pct": 359.7
+    },
+    {
+      "id": 37516816923,
+      "branch": "feature/app",
+      "event": "push",
+      "started_at": "2026-10-06T19:09:24Z",
+      "total_runner_min": 5.92,
+      "baseline_runner_min": 0.97,
+      "security_runner_min": 4.95,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 83.66,
+      "wall_clock_min": 5.0,
+      "execution_span_min": 4.97,
+      "baseline_critical_path_min": 0.97,
+      "wall_clock_overhead_pct": 413.79
+    },
+    {
+      "id": 37515995639,
+      "branch": "main",
+      "event": "push",
+      "started_at": "2026-10-06T19:02:53Z",
+      "total_runner_min": 5.77,
+      "baseline_runner_min": 0.98,
+      "security_runner_min": 4.78,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 82.95,
+      "wall_clock_min": 4.87,
+      "execution_span_min": 4.82,
+      "baseline_critical_path_min": 0.98,
+      "wall_clock_overhead_pct": 389.83
+    },
+    {
+      "id": 37515996151,
+      "branch": "develop",
+      "event": "push",
+      "started_at": "2026-10-06T19:02:53Z",
+      "total_runner_min": 5.9,
+      "baseline_runner_min": 1.15,
+      "security_runner_min": 4.75,
+      "deploy_runner_min": 0.0,
+      "security_share_pct": 80.51,
+      "wall_clock_min": 5.07,
+      "execution_span_min": 5.03,
+      "baseline_critical_path_min": 1.15,
+      "wall_clock_overhead_pct": 337.68
+    }
+  ]
+}

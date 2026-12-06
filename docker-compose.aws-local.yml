@@ -1,0 +1,52 @@
+# Local AWS emulation (LocalStack) for the Amazon SNS security-alert demo - no AWS account needed.
+# This is an OVERRIDE file: docker-compose.yml stays untouched.
+#
+#   Start : docker compose -f docker-compose.yml -f docker-compose.aws-local.yml --profile aws-local up -d --build
+#   Demo  : ./scripts/sns_demo.sh
+#   Stop  : docker compose -f docker-compose.yml -f docker-compose.aws-local.yml --profile aws-local rm -sf localstack
+#           docker compose --profile monitoring up -d --build     # back to the normal stack (SNS off)
+#
+# Flow: attack -> app WAF (HIGH event) -> boto3 sns:Publish -> LocalStack SNS topic -> SQS "inbox" queue.
+# In AWS the same code publishes to the Terraform-managed topic (infra/terraform/aws-eb) instead.
+services:
+  localstack:
+    # Last semver community release (multi-arch: runs natively on Apple Silicon); the 2026.x
+    # calendar-versioned images require a LocalStack account token, this one does not.
+    image: localstack/localstack:4.14.0
+    profiles: [aws-local]
+    environment:
+      SERVICES: sns,sqs
+      EAGER_SERVICE_LOADING: "1"
+      AWS_DEFAULT_REGION: ap-south-1
+      DEBUG: "0"
+    volumes:
+      - ./deploy/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    ports:
+      - "127.0.0.1:4566:4566"        # optional: lets host tools reach the emulator; loopback only
+    healthcheck:
+      # Healthy only after the init hook has created the topic + queue.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4566/_localstack/init/ready | grep -Eq '\"completed\": ?true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    mem_limit: 768m
+    networks: [frontend]
+
+  nginx:
+    depends_on:
+      app:
+        condition: service_healthy
+        # Nginx resolves "app" only at startup; restart it whenever this override recreates the
+        # app container, otherwise it keeps proxying to the old container's IP (HTTP 502).
+        restart: true
+
+  app:
+    environment:
+      SNS_TOPIC_ARN: arn:aws:sns:ap-south-1:000000000000:sentinelstack-security-alerts
+      SNS_ENDPOINT_URL: http://localstack:4566
+      AWS_REGION: ap-south-1
+      # LocalStack's documented dummy credentials (it accepts any value). NOT real AWS keys:
+      # on Elastic Beanstalk the app gets temporary credentials from its instance role instead.
+      AWS_ACCESS_KEY_ID: test  # gitleaks:allow
+      AWS_SECRET_ACCESS_KEY: test  # gitleaks:allow

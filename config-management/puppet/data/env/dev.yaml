@@ -1,0 +1,10 @@
+---
+# dev - a developer VM: full stack with monitoring, verbose logs, no OS hardening (fast iteration).
+sentinelstack::app_env: dev
+sentinelstack::repo_branch: develop
+sentinelstack::compose_profiles: [monitoring]
+sentinelstack::log_level: DEBUG
+sentinelstack::http_port: 8080
+sentinelstack::session_cookie_secure: false
+sentinelstack::manage_hardening: false
+sentinelstack::allow_placeholder_secrets: true   # throwaway local secrets are acceptable in dev

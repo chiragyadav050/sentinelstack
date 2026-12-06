@@ -21,6 +21,50 @@
   </div>
 </section>
 
+{% set promo = pipeline.promotion %}
+<section class="card" aria-labelledby="promotion-heading">
+  <div class="card-head">
+    <h3 id="promotion-heading">Promotion gates</h3>
+    {% if promo %}<span class="tag">{{ icon("lock") }} {{ promo.policy_file }} · v{{ promo.policy_version }}</span>{% endif %}
+  </div>
+  {% if promo %}
+  <div class="gate-envs">
+    {% for env in promo.environments %}
+    <div class="gate-env d-{{ env.decision }}">
+      <div class="gate-env-head"><span class="env-name">{{ env.label }}</span><span class="pill decision p-{{ env.decision }}">{{ env.decision }}</span></div>
+      {% if env.reasons %}
+      <ul class="gate-reasons">{% for r in env.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+      {% elif env.warnings %}
+      <ul class="gate-reasons warn">{% for w in env.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+      {% else %}
+      <small class="muted">All release gates passed</small>
+      {% endif %}
+      {% if env.blocked_upstream %}<small class="muted">Not reached: {{ env.blocked_upstream|upper }} is blocked upstream</small>{% endif %}
+    </div>
+    {% if not loop.last %}<span class="flow-arrow">{{ icon("arrow") }}</span>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="gate-matrix-wrap">
+    <table class="table compact gate-matrix">
+      <thead><tr><th>Gate</th><th class="right">Value</th>{% for env in promo.environments %}<th>{{ env.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in promo.rows %}
+        <tr><td>{{ row.label }}</td><td class="right mono">{{ row.value if row.value is not none else "n/a" }}</td>
+          {% for c in row.cells %}
+          <td><span class="gchip g-{{ c.status }}" title="{{ c.reason }}">{{ c.status }}{% if c.missing %}*{% endif %}</span>
+            {% if c.max is not none %}<small class="gate-rule">&le; {{ c.max }} · {{ c.action }}</small>{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="note">{{ icon("shield") }}<span>Allowed <strong>{{ promo.totals.allow }}</strong> · warned <strong>{{ promo.totals.warn }}</strong> · blocked <strong>{{ promo.totals.block }}</strong>. The ladder only gets stricter towards PROD; a blocked environment skips its <span class="mono">promote-*</span> job in GitHub Actions. Evaluated {{ promo.generated_at or "-" }} against scans from {{ promo.summary_generated_at or "-" }}.</span></div>
+  {% else %}
+  <div class="note">{{ icon("clock") }}<span>No promotion decision yet - run <span class="mono">python scripts/gate_check.py --env all</span> to write <span class="mono">reports/promotion.json</span>.</span></div>
+  {% endif %}
+</section>
+
 <section class="grid-2">
   <div class="card">
     <div class="card-head"><h3>Scan findings</h3><span class="tag">reports/</span></div>
@@ -36,18 +80,57 @@
     </table>
   </div>
   <div class="card">
-    <div class="card-head"><h3>Environment promotion</h3><span class="tag">Kubernetes / EKS</span></div>
+    <div class="card-head"><h3>Environment promotion</h3><span class="tag">DEV → QA → PRE-PROD → PROD</span></div>
     <div class="envs">
       {% for env in pipeline.environments %}
-      <div class="env-card e-{{ env.status|lower|replace(' ', '-') }}">
+      <div class="env-card e-{{ env.status|lower|replace(' ', '-') }}{% if env.gate %} gate-{{ env.gate }}{% endif %}">
         <span class="env-name">{{ env.name }}</span>
         <small>{{ env.target }}</small>
         <span class="pill p-{{ env.status|lower|replace(' ', '-') }}">{{ env.status }}</span>
+        {% if env.gate %}<span class="env-gate">gate · {{ env.gate }}</span>{% endif %}
       </div>
       {% if not loop.last %}<span class="flow-arrow">{{ icon("arrow") }}</span>{% endif %}
       {% endfor %}
     </div>
-    <div class="note">{{ icon("cloud") }}<span>Infrastructure defined in <span class="mono">infra/terraform</span> (VPC, EKS, IAM) and <span class="mono">k8s/overlays/*</span> - applied in Phase 7-8.</span></div>
+    <div class="note">{{ icon("cloud") }}<span>Only <strong>DEV</strong> is running (Docker Compose). QA, PRE-PROD and PROD are defined as code in <span class="mono">infra/terraform</span> and <span class="mono">k8s/overlays/*</span>; CI renders an overlay only when its promotion gate allows it - no live cloud deployment.</span></div>
   </div>
+</section>
+
+{% set e7 = pipeline.overhead %}
+<section class="card" aria-labelledby="e7-heading">
+  <div class="card-head">
+    <h3 id="e7-heading">E7 · Security overhead</h3>
+    {% if e7 %}<span class="tag">{{ icon("clock") }} {{ e7.runs }} successful runs · {{ e7.workflow }}</span>{% endif %}
+  </div>
+  {% if e7 %}
+  {% set s = e7.stats %}
+  <div class="e7">
+    <div>
+      <div class="e7-stats">
+        <div class="e7-stat"><small>Security share of runner time</small><strong>{{ "%.1f"|format(s.security_share_pct.mean) }}%</strong><span>median {{ "%.1f"|format(s.security_share_pct.median) }}%</span></div>
+        {% if s.wall_clock_overhead_pct.mean is not none %}
+        <div class="e7-stat"><small>Wall-clock vs baseline-only path</small><strong>+{{ "%.0f"|format(s.wall_clock_overhead_pct.mean) }}%</strong><span>{{ "%.2f"|format(s.execution_span_min.mean) }} vs {{ "%.2f"|format(s.baseline_critical_path_min.mean) }} min (est.)</span></div>
+        {% endif %}
+        <div class="e7-stat"><small>Runner-minutes per run</small><strong>{{ "%.2f"|format(s.total_runner_min.mean) }}</strong><span>{{ "%.2f"|format(s.baseline_runner_min.mean) }} baseline · {{ "%.2f"|format(s.security_runner_min.mean) }} security</span></div>
+        <div class="e7-stat"><small>Wall-clock per run</small><strong>{{ "%.2f"|format(s.wall_clock_min.mean) }} min</strong><span>median {{ "%.2f"|format(s.wall_clock_min.median) }} min</span></div>
+      </div>
+      <div class="e7-split" role="img" aria-label="Runner time: {{ '%.0f'|format(100 - s.security_share_pct.mean) }} percent baseline, {{ '%.0f'|format(s.security_share_pct.mean) }} percent security">
+        <div class="bar split"><span class="seg-base" data-width="{{ (100 - s.security_share_pct.mean)|round|int }}"></span><span class="seg-sec" data-width="{{ s.security_share_pct.mean|round|int }}"></span></div>
+        <div class="e7-legend small muted"><span><i class="key base"></i>baseline (checkout · tests · docker build)</span><span><i class="key sec"></i>security gates</span></div>
+      </div>
+    </div>
+    <ul class="e7-jobs">
+      {% for j in e7.jobs %}
+      <li>
+        <div class="ip-row"><span>{{ j.name }} <span class="tag">{{ j.category }}</span></span><strong class="mono">{{ "%.0f"|format(j.mean_s) if j.mean_s is not none else "-" }} s</strong></div>
+        <div class="bar split"><span class="seg-base" data-width="{{ j.base_pct }}"></span><span class="seg-sec" data-width="{{ j.sec_pct }}"></span></div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="note">{{ icon("activity") }}<span>Measured from real GitHub Actions job and step timings ({{ e7.window_from[:10] }} to {{ e7.window_to[:10] }}) by <span class="mono">scripts/measure_pipeline_overhead.py</span>. The mixed build job is split per step; the baseline-only path ignores queue gaps, so the wall-clock overhead is a slight over-estimate.</span></div>
+  {% else %}
+  <div class="note">{{ icon("clock") }}<span>No overhead measurement yet - run <span class="mono">python scripts/measure_pipeline_overhead.py</span> to write <span class="mono">reports/overhead.json</span>.</span></div>
+  {% endif %}
 </section>
 {% endblock %}

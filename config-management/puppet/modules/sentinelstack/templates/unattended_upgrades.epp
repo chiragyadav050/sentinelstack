@@ -1,0 +1,6 @@
+// <%= $sentinelstack::hardening::header %>
+// Overrides on top of the distribution's 50unattended-upgrades (security origin is enabled there).
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "<%= $sentinelstack::hardening::auto_reboot %>";
+Unattended-Upgrade::Automatic-Reboot-Time "<%= $sentinelstack::hardening::auto_reboot_time %>";

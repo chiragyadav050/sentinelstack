@@ -1,0 +1,25 @@
+<%-
+  $profile_args = $sentinelstack::compose_profiles.map |$p| { "--profile ${p}" }
+  $compose = (['/usr/bin/docker', 'compose'] + $profile_args).join(' ')
+  $extras = $sentinelstack::compose_profiles.empty ? { true => 'none', default => $sentinelstack::compose_profiles.join(', ') }
+-%>
+# Managed by Puppet (module sentinelstack) for the <%= $sentinelstack::app_env %> environment - manual edits are overwritten.
+[Unit]
+Description=SentinelStack <%= $sentinelstack::app_env %> - docker compose stack (extra profiles: <%= $extras %>)
+Documentation=https://github.com/chiragyadav050/sentinelstack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=<%= $sentinelstack::install_dir %>
+ExecStart=<%= $compose %> up -d --build --remove-orphans
+ExecReload=<%= $compose %> up -d --build --remove-orphans
+ExecStop=<%= $compose %> down
+# The first start builds the app image and initialises MySQL.
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

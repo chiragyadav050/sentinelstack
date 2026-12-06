@@ -1,0 +1,17 @@
+# <%= $sentinelstack::hardening::header %>
+[DEFAULT]
+bantime  = <%= $sentinelstack::hardening::fail2ban_bantime %>
+findtime = <%= $sentinelstack::hardening::fail2ban_findtime %>
+maxretry = <%= $sentinelstack::hardening::fail2ban_maxretry %>
+<% if $sentinelstack::hardening::fail2ban_bantime_increment { -%>
+# Repeat offenders are banned for progressively longer.
+bantime.increment = true
+<% } -%>
+<% if $sentinelstack::hardening::manage_firewall { -%>
+banaction = ufw
+<% } -%>
+
+[sshd]
+enabled = true
+backend = systemd
+mode    = <%= $sentinelstack::hardening::fail2ban_sshd_mode %>
