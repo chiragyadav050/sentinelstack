@@ -1,0 +1,112 @@
+# SentinelStack release policy (policy-as-code)
+# ---------------------------------------------------------------------------
+# Decides, per environment, whether a build may be promoted. Evaluated by
+#   python scripts/gate_check.py --env all          (engine: app/gates.py)
+# against reports/summary.json; the decision is written to reports/promotion.json
+# and drives the promote-* jobs in .github/workflows/devsecops.yml.
+#
+# Gates (metrics read from reports/summary.json):
+#   secrets            hard-coded secrets found by Gitleaks
+#   sast_high          Bandit HIGH-severity issues
+#   sast_medium        Bandit MEDIUM-severity issues
+#   sca_vulns          known CVEs in requirements.txt (pip-audit)
+#   test_failures      pytest failures + errors
+#   trivy_critical     CRITICAL vulnerabilities in the container image (Trivy)
+#   trivy_high         HIGH vulnerabilities in the container image (Trivy)
+#   zap_high           OWASP ZAP high-risk alerts
+#   zap_medium         OWASP ZAP medium-risk alerts
+#   sqlmap_injectable  injection points confirmed by SQLMap
+#
+# Rule semantics
+#   max:     the gate is violated when the measured value is greater than max
+#   action:  block -> the environment is blocked; warn -> promoted with a warning
+#   risk_acceptable: a violated block rule is downgraded to a warning only while an
+#            unexpired, fully documented entry for that gate exists in risk_acceptances
+#   fail_closed (per environment): when a gate has no data, a block rule blocks
+#            (true) or only warns (false)
+#
+# The ladder must only get stricter (DEV -> QA -> PRE-PROD -> PROD); gate_check.py
+# refuses a policy in which a later environment is looser than an earlier one, so
+# PROD always carries the strictest release policy.
+
+version: "1.0.0"
+
+promotion_order: [dev, qa, preprod, prod]
+
+environments:
+  dev:
+    label: DEV
+    description: Developer environment. Only leaked secrets stop a build; everything else is a warning.
+    fail_closed: false
+    rules:
+      secrets:           { max: 0,   action: block }
+      sast_high:         { max: 0,   action: warn }
+      sast_medium:       { max: 0,   action: warn }
+      sca_vulns:         { max: 0,   action: warn }
+      test_failures:     { max: 0,   action: warn }
+      trivy_critical:    { max: 0,   action: warn }
+      trivy_high:        { max: 200, action: warn }   # HIGH-CVE budget for the base image
+      zap_high:          { max: 0,   action: warn }
+      zap_medium:        { max: 0,   action: warn }
+      sqlmap_injectable: { max: 0,   action: warn }
+
+  qa:
+    label: QA
+    description: Functional testing. Blocks on secrets, failing tests, vulnerable dependencies and high SAST findings.
+    fail_closed: true
+    rules:
+      secrets:           { max: 0,   action: block }
+      sast_high:         { max: 0,   action: block }
+      sast_medium:       { max: 0,   action: warn }
+      sca_vulns:         { max: 0,   action: block }
+      test_failures:     { max: 0,   action: block }
+      trivy_critical:    { max: 0,   action: warn }
+      trivy_high:        { max: 100, action: warn }
+      zap_high:          { max: 0,   action: warn }
+      zap_medium:        { max: 0,   action: warn }
+      sqlmap_injectable: { max: 0,   action: warn }
+
+  preprod:
+    label: PRE-PROD
+    description: Production rehearsal. Adds blocking runtime gates - critical image CVEs, high DAST alerts and SQL injection.
+    fail_closed: true
+    rules:
+      secrets:           { max: 0,   action: block }
+      sast_high:         { max: 0,   action: block }
+      sast_medium:       { max: 0,   action: warn }
+      sca_vulns:         { max: 0,   action: block }
+      test_failures:     { max: 0,   action: block }
+      trivy_critical:    { max: 0,   action: block }
+      trivy_high:        { max: 50,  action: warn }
+      zap_high:          { max: 0,   action: block }
+      zap_medium:        { max: 0,   action: warn }
+      sqlmap_injectable: { max: 0,   action: block }
+
+  prod:
+    label: PROD
+    description: Strictest policy. Every gate blocks; HIGH image CVEs need a documented, unexpired risk acceptance.
+    fail_closed: true
+    rules:
+      secrets:           { max: 0,   action: block }
+      sast_high:         { max: 0,   action: block }
+      sast_medium:       { max: 0,   action: block }
+      sca_vulns:         { max: 0,   action: block }
+      test_failures:     { max: 0,   action: block }
+      trivy_critical:    { max: 0,   action: block }
+      trivy_high:        { max: 0,   action: block, risk_acceptable: true }
+      zap_high:          { max: 0,   action: block }
+      zap_medium:        { max: 0,   action: block }
+      sqlmap_injectable: { max: 0,   action: block }
+
+# Documented, time-boxed exceptions. Only rules marked risk_acceptable can be accepted.
+# An entry counts only when every field is filled in and `expires` (YYYY-MM-DD) is today
+# or later; an expired or incomplete entry is ignored and the release stays blocked.
+risk_acceptances: []
+#  - id: RA-2026-001
+#    gate: trivy_high
+#    justification: >-
+#      HIGH CVEs are in Debian packages of the python:3.12-slim base image with no fixed
+#      version available yet; none are reachable from the Flask app. Re-check on the next
+#      base-image bump.
+#    approved_by: Security lead (name)
+#    expires: 2026-12-31

@@ -10,3 +10,5 @@ PyMySQL==1.1.1
 cryptography==50.0.0
 prometheus-client==0.21.0
 gunicorn==23.0.0
+# AWS SDK for the Amazon SNS alert channel (imported lazily; only used when SNS_TOPIC_ARN is set).
+boto3==1.44.19

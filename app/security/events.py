@@ -2,7 +2,7 @@
 import json
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import current_app, request
 
@@ -50,7 +50,7 @@ def record_event(event_type, severity, detail, username=None, blocked=False):
     _security_logger().info(
         json.dumps(
             {
-                "@timestamp": datetime.utcnow().isoformat() + "Z",
+                "@timestamp": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
                 "app": "sentinelstack",
                 "env": current_app.config["APP_ENV"],
                 "event_type": event_type,

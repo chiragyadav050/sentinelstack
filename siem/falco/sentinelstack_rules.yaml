@@ -1,0 +1,43 @@
+# SentinelStack runtime-security rules for Falco (SRS 13.3: Runtime Events -> Falco -> Security Monitoring).
+# Loaded in addition to Falco's default ruleset (which already covers e.g. reading /etc/shadow).
+
+- list: sentinelstack_app_binaries
+  items: [gunicorn, python, python3, python3.12]
+
+- macro: sentinelstack_app_container
+  condition: (container.name contains "sentinelstack-app")
+
+# runc sets up every new container (mounts, /etc/hosts...) before the app starts: not an intrusion.
+- macro: sentinelstack_container_setup
+  condition: (proc.name startswith "runc" or proc.cmdline startswith "6 init")
+
+# The app container should only ever run gunicorn/python. Anything else (a shell, curl, apt...)
+# means someone is inside the container: an attacker with RCE or an operator using docker exec.
+- rule: SentinelStack unexpected process in app container
+  desc: A process other than the application server was started inside the SentinelStack app container
+  condition: >
+    spawned_process and sentinelstack_app_container
+    and not proc.name in (sentinelstack_app_binaries)
+    and not sentinelstack_container_setup
+  output: >
+    Unexpected process in SentinelStack app container
+    (proc=%proc.name cmdline=%proc.cmdline parent=%proc.pname user=%user.name
+    container=%container.name image=%container.image.repository:%container.image.tag)
+  priority: WARNING
+  tags: [sentinelstack, container, process, mitre_execution, T1059]
+
+# The image is built read-only; a write anywhere outside /tmp and the log directory is suspicious.
+- rule: SentinelStack write outside allowed paths
+  desc: The SentinelStack app container wrote to a file outside /tmp and /app/logs
+  condition: >
+    open_write and sentinelstack_app_container
+    and not sentinelstack_container_setup
+    and not fd.name startswith /tmp/
+    and not fd.name startswith /app/logs/
+    and not fd.name startswith /dev/
+    and not fd.name startswith /proc/
+  output: >
+    SentinelStack app container wrote to an unexpected file
+    (file=%fd.name proc=%proc.name cmdline=%proc.cmdline user=%user.name container=%container.name)
+  priority: ERROR
+  tags: [sentinelstack, container, filesystem, mitre_persistence, T1105]

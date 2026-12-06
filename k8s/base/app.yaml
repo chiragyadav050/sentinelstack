@@ -13,6 +13,8 @@ data:
   MAX_FAILED_LOGINS: "5"
   LOCKOUT_MINUTES: "15"
   SESSION_COOKIE_SECURE: "true"
+  # gunicorn runs 3 workers: share Prometheus counters through files on the /tmp emptyDir
+  PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
 ---
 # Secrets are NOT stored in Git: External Secrets Operator syncs them from AWS Secrets Manager (key vault).
 apiVersion: external-secrets.io/v1beta1

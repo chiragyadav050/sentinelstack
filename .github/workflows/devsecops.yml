@@ -64,6 +64,39 @@ jobs:
         if: always()
         with: { name: pip-audit-report, path: pip-audit.json }
 
+  dependency-check:
+    name: 3b · OWASP Dependency-Check (runs when NVD_API_KEY is set)
+    runs-on: ubuntu-latest
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      DC_VERSION: "12.2.2"
+    steps:
+      - name: Skipped - no NVD_API_KEY secret
+        if: env.NVD_API_KEY == ''
+        run: echo "::notice title=OWASP Dependency-Check skipped::Add an NVD_API_KEY repository secret to enable it. pip-audit remains the SCA gate."
+      - uses: actions/checkout@v4
+        if: env.NVD_API_KEY != ''
+      - name: Restore the NVD database cache
+        if: env.NVD_API_KEY != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.dependency-check-data
+          key: dependency-check-${{ env.DC_VERSION }}-${{ github.run_id }}
+          restore-keys: dependency-check-${{ env.DC_VERSION }}-
+      - name: Dependency-Check (report only, never fails the build)
+        if: env.NVD_API_KEY != ''
+        continue-on-error: true
+        run: |
+          mkdir -p "$HOME/.dependency-check-data" dependency-check
+          docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$PWD:/src:ro" -v "$HOME/.dependency-check-data:/usr/share/dependency-check/data" \
+            -v "$PWD/dependency-check:/report" "owasp/dependency-check:$DC_VERSION" \
+            --scan /src/requirements.txt --project sentinelstack --enableExperimental \
+            --nvdApiKey "$NVD_API_KEY" --format JSON --format HTML --out /report
+      - uses: actions/upload-artifact@v4
+        if: always() && env.NVD_API_KEY != ''
+        with: { name: dependency-check-report, path: dependency-check/, if-no-files-found: ignore }
+
   test:
     name: 4 · Unit & security tests
     runs-on: ubuntu-latest
@@ -145,7 +178,11 @@ jobs:
         env:
           BASE: http://localhost:8000
           ZAP_DOCKER_ARGS: --network host
-        run: bash scripts/run_dast.sh
+        run: |
+          # The ZAP container runs as uid 1000 ('zap'); the runner's checkout belongs to uid 1001.
+          # Without this ZAP scans fine but cannot write zap.json / zap.html (AccessDeniedException).
+          chmod a+w reports
+          bash scripts/run_dast.sh
       - name: Fail on HIGH ZAP findings or a confirmed SQL injection
         run: |
           python -c "import json,sys; s={x['key']:x for x in json.load(open('reports/summary.json'))['stages']}; bad=[k for k in ('zap','sqlmap') if s.get(k,{}).get('status')=='failed']; print(s.get('zap'), s.get('sqlmap')); sys.exit(1 if bad else 0)"
@@ -158,5 +195,119 @@ jobs:
             reports/zap.json
             reports/sqlmap.log
 
-  # Phase 6 deploys to the QA environment on EC2 via scripts/deploy_ec2.sh (Terraform + SSH).
-  # Phase 7-8 will move this to an approved, OIDC-authenticated job: kubectl apply -k k8s/overlays/<env>.
+  # ---------------------------------------------------------------------------
+  # Release gating (policy-as-code). policy/security-gates.yml decides, per environment,
+  # whether this build may be promoted. The jobs above stay the hard build gates; a
+  # blocked environment simply skips its promote job, so a PROD block does NOT turn the
+  # run red. There is no live cluster: promote jobs render the Kustomize overlay only.
+  # (Real deploys: scripts/deploy_ec2.sh for QA on EC2; kubectl apply -k for EKS.)
+  # ---------------------------------------------------------------------------
+  promotion-gates:
+    name: 7 · Promotion gates (policy-as-code)
+    needs: [secret-scan, sast, sca, test, build-and-scan, dast]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    outputs:
+      dev: ${{ steps.gates.outputs.dev }}
+      qa: ${{ steps.gates.outputs.qa }}
+      preprod: ${{ steps.gates.outputs.preprod }}
+      prod: ${{ steps.gates.outputs.prod }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install PyYAML==6.0.4 # same pin as requirements-dev.txt
+      - name: Collect every scan report of this run
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { path: reports, merge-multiple: true }
+      - name: Rebuild the pipeline summary
+        shell: bash
+        env:
+          BUILD_RESULT: ${{ needs.build-and-scan.result }}
+        run: |
+          rm -f reports/image.tar.gz
+          if [ "$BUILD_RESULT" = "success" ]; then build_status=passed; else build_status=failed; fi
+          printf '{"status":"%s"}\n' "$build_status" > reports/docker.json
+          python scripts/summarize_reports.py
+      - name: Evaluate the release policy for DEV, QA, PRE-PROD and PROD
+        id: gates
+        shell: bash
+        run: |
+          python scripts/gate_check.py --env all --out reports/promotion.json \
+            --step-summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT" --annotate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promotion-decision
+          path: |
+            reports/promotion.json
+            reports/summary.json
+
+  promote-dev:
+    name: Promote → DEV
+    needs: [promotion-gates]
+    if: ${{ !cancelled() && (needs.promotion-gates.outputs.dev == 'allow' || needs.promotion-gates.outputs.dev == 'warn') }}
+    runs-on: ubuntu-latest
+    env:
+      DECISION: ${{ needs.promotion-gates.outputs.dev }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render k8s/overlays/dev (manifests only - no live cluster)
+        run: kubectl kustomize k8s/overlays/dev > manifests.yaml && grep '^kind:' manifests.yaml | sort | uniq -c
+      - name: Release decision
+        run: |
+          echo "DEV release decision: $DECISION (policy/security-gates.yml)"
+          if [ "$DECISION" = "warn" ]; then echo "::warning title=DEV promoted with warnings::See the promotion-gates job summary."; fi
+          echo "DEV: **$DECISION** - rendered \`k8s/overlays/dev\`" >> "$GITHUB_STEP_SUMMARY"
+
+  promote-qa:
+    name: Promote → QA
+    needs: [promotion-gates, promote-dev]
+    if: ${{ !cancelled() && needs.promote-dev.result == 'success' && (needs.promotion-gates.outputs.qa == 'allow' || needs.promotion-gates.outputs.qa == 'warn') }}
+    runs-on: ubuntu-latest
+    env:
+      DECISION: ${{ needs.promotion-gates.outputs.qa }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render k8s/overlays/qa (manifests only - no live cluster)
+        run: kubectl kustomize k8s/overlays/qa > manifests.yaml && grep '^kind:' manifests.yaml | sort | uniq -c
+      - name: Release decision
+        run: |
+          echo "QA release decision: $DECISION (policy/security-gates.yml)"
+          if [ "$DECISION" = "warn" ]; then echo "::warning title=QA promoted with warnings::See the promotion-gates job summary."; fi
+          echo "QA: **$DECISION** - rendered \`k8s/overlays/qa\`" >> "$GITHUB_STEP_SUMMARY"
+
+  promote-preprod:
+    name: Promote → PRE-PROD
+    needs: [promotion-gates, promote-qa]
+    if: ${{ !cancelled() && needs.promote-qa.result == 'success' && (needs.promotion-gates.outputs.preprod == 'allow' || needs.promotion-gates.outputs.preprod == 'warn') }}
+    runs-on: ubuntu-latest
+    env:
+      DECISION: ${{ needs.promotion-gates.outputs.preprod }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render k8s/overlays/preprod (manifests only - no live cluster)
+        run: kubectl kustomize k8s/overlays/preprod > manifests.yaml && grep '^kind:' manifests.yaml | sort | uniq -c
+      - name: Release decision
+        run: |
+          echo "PRE-PROD release decision: $DECISION (policy/security-gates.yml)"
+          if [ "$DECISION" = "warn" ]; then echo "::warning title=PRE-PROD promoted with warnings::See the promotion-gates job summary."; fi
+          echo "PRE-PROD: **$DECISION** - rendered \`k8s/overlays/preprod\`" >> "$GITHUB_STEP_SUMMARY"
+
+  promote-prod:
+    name: Promote → PROD
+    needs: [promotion-gates, promote-preprod]
+    if: ${{ !cancelled() && needs.promote-preprod.result == 'success' && (needs.promotion-gates.outputs.prod == 'allow' || needs.promotion-gates.outputs.prod == 'warn') }}
+    runs-on: ubuntu-latest
+    env:
+      DECISION: ${{ needs.promotion-gates.outputs.prod }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render k8s/overlays/prod (manifests only - no live cluster)
+        run: kubectl kustomize k8s/overlays/prod > manifests.yaml && grep '^kind:' manifests.yaml | sort | uniq -c
+      - name: Release decision
+        run: |
+          echo "PROD release decision: $DECISION (policy/security-gates.yml)"
+          if [ "$DECISION" = "warn" ]; then echo "::warning title=PROD promoted with warnings::See the promotion-gates job summary."; fi
+          echo "PROD: **$DECISION** - rendered \`k8s/overlays/prod\`" >> "$GITHUB_STEP_SUMMARY"

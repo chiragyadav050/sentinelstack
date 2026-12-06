@@ -1,0 +1,35 @@
+---
+# Hiera 5 - environment layer for the SentinelStack Puppet code.
+#
+# Every class parameter (sentinelstack::*, sentinelstack::hardening::*) is resolved here through
+# automatic class parameter lookup. The first level that defines a key wins:
+#
+#   1. runtime/<sentinelstack_runtime>.yaml  e.g. "container" = the demo container (no systemd/packages)
+#   2. env/<sentinelstack_env>.yaml          dev | qa | preprod | prod
+#   3. common.yaml                           defaults shared by every environment
+#
+# The two facts are set with FACTER_sentinelstack_env=qa (see scripts/puppet_demo.sh) or persisted on a
+# real host in /etc/facter/facts.d/sentinelstack.yaml ("sentinelstack_env: prod").
+version: 5
+
+defaults:
+  datadir: data
+  data_hash: yaml_data
+
+hierarchy:
+  - name: "Runtime overrides (container demo: files only, no packages/systemd/firewall)"
+    path: "runtime/%{facts.sentinelstack_runtime}.yaml"
+
+  - name: "Per-environment settings"
+    path: "env/%{facts.sentinelstack_env}.yaml"
+
+  # Real deployments add an encrypted level for secrets (needs the hiera-eyaml gem + keys on the node):
+  # - name: "Encrypted secrets"
+  #   lookup_key: eyaml_lookup_key
+  #   path: "secrets/%{facts.sentinelstack_env}.eyaml"
+  #   options:
+  #     pkcs7_private_key: /etc/puppetlabs/keys/private_key.pkcs7.pem
+  #     pkcs7_public_key: /etc/puppetlabs/keys/public_key.pkcs7.pem
+
+  - name: "Defaults shared by every environment"
+    path: "common.yaml"

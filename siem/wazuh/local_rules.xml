@@ -1,0 +1,156 @@
+<!--
+  SentinelStack rules for Wazuh (IDs 100100-100299).
+  Base rules classify each application / Falco event; frequency rules correlate repeated events from the
+  same source IP into higher-level incidents (SRS 14.3: "security events correlated or grouped to support
+  investigation"). Each rule is mapped to MITRE ATT&CK.
+-->
+<group name="sentinelstack,web,">
+
+  <rule id="100100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="app">^sentinelstack$</field>
+    <description>SentinelStack application security event</description>
+  </rule>
+
+  <rule id="100101" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^LOGIN_SUCCESS$</field>
+    <description>SentinelStack: user $(username) logged in from $(source_ip)</description>
+    <group>authentication_success,</group>
+  </rule>
+
+  <rule id="100102" level="5">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^LOGIN_FAILURE$</field>
+    <description>SentinelStack: failed login for '$(username)' from $(source_ip)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100103" level="12">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^ACCOUNT_LOCKOUT$</field>
+    <description>SentinelStack: account '$(username)' locked out after repeated failures from $(source_ip)</description>
+    <mitre><id>T1110.001</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100104" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^USER_REGISTERED$</field>
+    <description>SentinelStack: new account '$(username)' registered from $(source_ip)</description>
+    <group>account_changed,</group>
+  </rule>
+
+  <rule id="100110" level="10">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^SQL_INJECTION$</field>
+    <description>SentinelStack WAF blocked SQL injection from $(source_ip) on $(path)</description>
+    <mitre><id>T1190</id></mitre>
+    <group>attack,sql_injection,</group>
+  </rule>
+
+  <rule id="100111" level="8">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^XSS$</field>
+    <description>SentinelStack WAF blocked cross-site scripting from $(source_ip) on $(path)</description>
+    <mitre><id>T1189</id></mitre>
+    <group>attack,xss,</group>
+  </rule>
+
+  <rule id="100112" level="10">
+    <if_sid>100100</if_sid>
+    <field name="event_type">^PATH_TRAVERSAL$</field>
+    <description>SentinelStack WAF blocked path traversal from $(source_ip) on $(path)</description>
+    <mitre><id>T1083</id></mitre>
+    <group>attack,path_traversal,</group>
+  </rule>
+
+  <!-- Correlation: many injection attempts from one IP in a short window = an automated scanner. -->
+  <rule id="100120" level="13" frequency="5" timeframe="120">
+    <if_matched_sid>100110</if_matched_sid>
+    <same_field>source_ip</same_field>
+    <description>SentinelStack: automated SQL-injection scan (5+ blocked payloads in 2 min) from $(source_ip), likely SQLMap</description>
+    <mitre><id>T1190</id><id>T1595.002</id></mitre>
+    <group>attack,correlation,sql_injection,</group>
+  </rule>
+
+  <rule id="100121" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>100102</if_matched_sid>
+    <same_field>source_ip</same_field>
+    <description>SentinelStack: brute-force attack (5+ failed logins in 2 min) from $(source_ip)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,correlation,</group>
+  </rule>
+
+  <rule id="100122" level="12" frequency="4" timeframe="300">
+    <if_group>attack</if_group>
+    <if_matched_group>attack</if_matched_group>
+    <same_field>source_ip</same_field>
+    <description>SentinelStack: sustained web attack (4+ blocked attacks in 5 min) from $(source_ip)</description>
+    <mitre><id>T1190</id></mitre>
+    <group>attack,correlation,</group>
+  </rule>
+</group>
+
+<group name="sentinelstack,nginx,">
+  <rule id="100150" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="remote_addr">\.+</field>
+    <field name="uri">\.+</field>
+    <description>SentinelStack Nginx access log</description>
+  </rule>
+
+  <rule id="100151" level="6">
+    <if_sid>100150</if_sid>
+    <status>^429$</status>
+    <description>SentinelStack Nginx rate limit hit by $(remote_addr) on $(uri)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>rate_limit,</group>
+  </rule>
+
+  <rule id="100152" level="10" frequency="10" timeframe="60">
+    <if_matched_sid>100151</if_matched_sid>
+    <same_field>remote_addr</same_field>
+    <description>SentinelStack Nginx: $(remote_addr) is being rate-limited repeatedly (possible DoS / brute force)</description>
+    <mitre><id>T1499</id></mitre>
+    <group>rate_limit,correlation,</group>
+  </rule>
+</group>
+
+<group name="falco,runtime,">
+  <rule id="100200" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="source">^syscall$</field>
+    <field name="rule">\.+</field>
+    <description>Falco runtime-security event</description>
+  </rule>
+
+  <rule id="100201" level="7">
+    <if_sid>100200</if_sid>
+    <field name="priority">^Notice$|^Warning$</field>
+    <description>Falco: $(rule)</description>
+  </rule>
+
+  <rule id="100202" level="12">
+    <if_sid>100200</if_sid>
+    <field name="priority">^Error$|^Critical$|^Alert$|^Emergency$</field>
+    <description>Falco: $(rule)</description>
+  </rule>
+
+  <rule id="100210" level="10">
+    <if_sid>100201</if_sid>
+    <field name="rule">SentinelStack unexpected process</field>
+    <description>Falco: unexpected process '$(output_fields.proc.name)' started in the SentinelStack app container</description>
+    <mitre><id>T1059</id></mitre>
+    <group>container,execution,</group>
+  </rule>
+
+  <rule id="100211" level="12">
+    <if_sid>100201</if_sid>
+    <field name="rule">Read sensitive file</field>
+    <description>Falco: sensitive file $(output_fields.fd.name) read inside container $(output_fields.container.name)</description>
+    <mitre><id>T1003.008</id></mitre>
+    <group>container,credential_access,</group>
+  </rule>
+</group>

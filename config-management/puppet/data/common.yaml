@@ -1,0 +1,72 @@
+---
+# Defaults shared by every environment. env/<name>.yaml overrides individual keys.
+
+lookup_options:
+  # Secrets are wrapped in Sensitive as soon as Hiera returns them, so Puppet redacts them
+  # from logs, reports and diffs.
+  "^sentinelstack::(secret_key|.+_password)$":
+    convert_to: "Sensitive"
+
+# ---------------------------------------------------------------- what Puppet manages
+sentinelstack::manage_packages: true      # apt: Docker, compose v2, git
+sentinelstack::manage_service: true       # systemd: docker + sentinelstack.service
+sentinelstack::manage_repo: true          # git checkout of the app into install_dir
+sentinelstack::manage_hardening: true     # ufw, fail2ban, unattended-upgrades, sshd
+sentinelstack::allow_placeholder_secrets: false   # refuse to deploy with CHANGE_ME secrets
+
+sentinelstack::packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - ca-certificates
+
+# ---------------------------------------------------------------- application
+sentinelstack::app_user: sentinel
+sentinelstack::app_group: sentinel
+sentinelstack::install_dir: /opt/sentinelstack
+sentinelstack::repo_url: https://github.com/chiragyadav050/sentinelstack.git
+sentinelstack::repo_branch: main
+sentinelstack::app_version: "0.5.1"
+sentinelstack::compose_profiles: []
+sentinelstack::log_level: INFO
+sentinelstack::http_port: 80
+sentinelstack::session_cookie_secure: false
+sentinelstack::mysql_database: sentinelstack
+sentinelstack::mysql_user: sentinel
+
+# Alerting for HIGH security events (empty = channel disabled)
+sentinelstack::alert_webhook_url: ""
+sentinelstack::sns_topic_arn: ""
+sentinelstack::aws_region: ap-south-1
+
+# ---------------------------------------------------------------- secrets
+# PLACEHOLDERS ONLY. Real values come from an encrypted Hiera level (hiera-eyaml, see hiera.yaml)
+# or a secret store - never from Git (Gitleaks scans the full history in CI).
+# With allow_placeholder_secrets: false the catalog fails instead of deploying these.
+sentinelstack::secret_key: CHANGE_ME
+sentinelstack::mysql_password: CHANGE_ME
+sentinelstack::mysql_root_password: CHANGE_ME
+sentinelstack::seed_admin_password: CHANGE_ME
+sentinelstack::grafana_admin_password: CHANGE_ME
+
+# ---------------------------------------------------------------- OS hardening ("baseline")
+sentinelstack::hardening::profile_name: baseline
+sentinelstack::hardening::manage_firewall: true
+sentinelstack::hardening::packages:
+  - ufw
+  - fail2ban
+  - python3-systemd        # fail2ban reads sshd failures from the systemd journal
+  - unattended-upgrades
+  - openssh-server
+sentinelstack::hardening::allowed_tcp_ports: [22, 80, 443]
+sentinelstack::hardening::ssh_rate_limit: false
+sentinelstack::hardening::ssh_permit_root_login: prohibit-password
+sentinelstack::hardening::ssh_max_auth_tries: 6
+sentinelstack::hardening::ssh_allow_tcp_forwarding: true
+sentinelstack::hardening::fail2ban_maxretry: 5
+sentinelstack::hardening::fail2ban_findtime: 10m
+sentinelstack::hardening::fail2ban_bantime: 1h
+sentinelstack::hardening::fail2ban_bantime_increment: false
+sentinelstack::hardening::fail2ban_sshd_mode: normal
+sentinelstack::hardening::auto_reboot: false
+sentinelstack::hardening::auto_reboot_time: "03:30"

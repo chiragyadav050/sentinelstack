@@ -52,55 +52,72 @@ It has two halves that work together:
 - Prometheus alert rules: `AttackSpike`, `BruteForceSuspected`, `AppDown`, `HighErrorRate`
 - Terraform for AWS: single hardened **EC2** (Phase 6) and **VPC / EKS / IAM / KMS / RDS / ECR** (Phases 7-8)
 - Kubernetes manifests with Kustomize overlays for **dev / qa / preprod / prod**
+- **Policy-as-code release gates** (`policy/security-gates.yml`): per-environment promote / warn / block decisions for DEV → QA → PRE-PROD → PROD
+- **Centralized logging**: Fluent Bit ships app, alert, Nginx, Wazuh and Falco logs to **Elasticsearch**, searched in **Kibana**
+- **Wazuh SIEM** with SentinelStack correlation rules mapped to **MITRE ATT&CK** (SQLMap-style scan, brute force, sustained attack)
+- **Falco** runtime security (modern eBPF) with SentinelStack rules for the app container
+- **Grafana** security & application dashboard (provisioned as code)
+- **AWS cloud layer** (CAD brief): Elastic Beanstalk + CloudFront + SNS (Terraform), SNS alerting in the app, **Puppet** configuration management
 
 ---
 
 ## 3. Architecture
 
 ```
-                      ┌──────────────────── GitHub Actions (on every push / PR) ────────────────────┐
-  Developer ──git──►  │ Gitleaks → Bandit → pip-audit → pytest → Docker build → Trivy → Syft → ZAP + SQLMap │
-                      └──────────────────────────────────────┬───────────────────────────────────────┘
-                                                             │ image
-                                                             ▼
-   Browser ──HTTP──►  Nginx (reverse proxy, rate limit) ──► Gunicorn + Flask app ──► MySQL
-                                                               │      │
-                                         security.log / alerts.log    /metrics ──► Prometheus ──► Grafana
-                                                     │                                  (alert rules)
-                                                     ▼
-                              (planned) Fluent Bit → Elasticsearch → Kibana · Wazuh SIEM
+                      ┌──────────────────────────── GitHub Actions (every push / PR) ─────────────────────────────┐
+  Developer ──git──►  │ Gitleaks → Bandit → pip-audit → pytest → Docker → Trivy → Syft → ZAP + SQLMap → Promotion │
+                      │                                                    gates (policy-as-code) → DEV → QA → PRE-PROD → PROD │
+                      └───────────────────────────────────────────────┬───────────────────────────────────────────┘
+                                                                      │ image
+                                                                      ▼
+   Browser ──HTTP──►  Nginx (reverse proxy, rate limit) ──► Gunicorn + Flask app (WAF) ──► MySQL
+                           │ access.json                      │ security.log / alerts.log      │ /metrics
+                           ▼                                  ▼                                ▼
+                     ┌──────────── Fluent Bit ◄───────────────┤                          Prometheus ──► Grafana
+                     │       ▲          ▲                     ▼                         (alert rules)
+                     │       │     Falco (eBPF) ──► Wazuh SIEM (correlation, MITRE ATT&CK)
+                     ▼       └──────────────────────────────┘ alerts.json
+              Elasticsearch ──► Kibana (SIEM dashboard)            HIGH alerts ──► Amazon SNS (e-mail) / webhook
 ```
 
 Where it runs:
 
 | Environment | Where | Status |
 |---|---|---|
-| DEV | Docker Compose on a laptop | ✅ Running |
-| QA | AWS EC2 via Terraform (`infra/terraform/ec2`) | 🟡 Code complete & validated, deploy pending AWS account verification |
-| PRE-PROD / PROD | Amazon EKS via Terraform + Kustomize | ⏳ Planned (code written) |
+| DEV | Docker Compose on a laptop (app + monitoring + SIEM) | ✅ Running |
+| QA | AWS EC2 via Terraform (`infra/terraform/ec2`) | 🟡 IaC validated, not deployed |
+| PRE-PROD | AWS Elastic Beanstalk + CloudFront + SNS via Terraform (`infra/terraform/aws-eb`) | 🟡 IaC validated, not deployed |
+| PROD | Amazon EKS via Terraform + Kustomize (`infra/terraform`, `k8s/overlays/prod`) | 🟡 IaC validated, not deployed |
 
----
+Promotion between them is decided by `policy/security-gates.yml` on every CI run (see [docs/SECURITY_GATES.md](docs/SECURITY_GATES.md)).
 
 ## 4. Project status
+
+Status labels follow SRS §5.2: **implemented** = runs and produces evidence; **validated** = code written and
+checked (lint/validate/dry-run) but not run on real infrastructure; **proposed** = design only.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Prerequisites (Linux, networking, Git) | ✅ Complete |
-| 1 | Secure Flask + MySQL application | ✅ Complete |
-| 2 | Git & versioning (Git Flow, tags `v0.5.0`, `v0.5.1`) | ✅ Complete |
-| 3 | Docker & Docker Compose (with Nginx) | ✅ Complete |
-| 4 | CI/CD with GitHub Actions | ✅ Complete |
-| 5 | Security pipeline + attack testing + alerting | ✅ Complete |
-| 6 | AWS (EC2, VPC, Security Group, IAM, Elastic IP) | 🟡 Terraform validated, one-command deploy ready |
-| 7-8 | Terraform for EKS + Kubernetes | 🟡 Written & validated |
-| 9 | Monitoring (Prometheus + Grafana) | 🟡 Metrics + alert rules live, dashboards pending |
-| 10-12 | Logging + SIEM, runtime security, final docs | ⏳ Planned |
+| 1 | Secure Flask + MySQL application | ✅ Implemented |
+| 2 | Git & versioning (Git Flow, tags `v0.5.0`, `v0.5.1`) | ✅ Implemented |
+| 3 | Docker & Docker Compose (with Nginx) | ✅ Implemented |
+| 4 | CI/CD with GitHub Actions (+ `Jenkinsfile` alternative, not executed) | ✅ Implemented |
+| 5 | Security pipeline + attack testing + alerting | ✅ Implemented |
+| 5b | Policy-as-code promotion gates DEV → QA → PRE-PROD → PROD (E8) and CI overhead measurement (E7) | ✅ Implemented |
+| 6 | AWS: EC2 (QA) and Elastic Beanstalk + CloudFront (PRE-PROD) Terraform | 🟡 Validated, not deployed (no AWS account) |
+| 6b | Amazon SNS security alerts | ✅ Implemented (in app; shown end to end on LocalStack) |
+| 6c | Puppet configuration management (dev/qa/preprod/prod) | ✅ Implemented (applied in a container; idempotent) |
+| 7-8 | Terraform for EKS + Kubernetes | 🟡 Validated (overlays render in CI) |
+| 9 | Monitoring: Prometheus + provisioned Grafana dashboard | ✅ Implemented |
+| 10 | Centralized logging: Fluent Bit → Elasticsearch → Kibana | ✅ Implemented (local) |
+| 11 | Wazuh SIEM (correlation, MITRE ATT&CK) + Falco runtime security | ✅ Implemented (local) |
+| 11b | Suricata network IDS | ⏳ Proposed |
+| 12 | Final docs, demo runbook | ✅ [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) |
 
-**Latest security results:** Gitleaks 0 secrets · Bandit 0 issues · pip-audit 0 CVEs (9 found and fixed) ·
-27/27 tests · Trivy 0 critical (44 high in Debian base image) · SBOM 120 components ·
-OWASP ZAP 0 high / 0 medium / 0 low · SQLMap: no injectable parameters, 143 payloads blocked by the WAF.
-
----
+**Latest security results:** Gitleaks 0 secrets · Bandit 0 issues · pip-audit 0 CVEs · 131/131 tests ·
+Trivy 0 critical (44 high in the Debian base image → PROD gate **blocks**) · SBOM 120 components ·
+OWASP ZAP 0 high / 0 medium / 0 low · SQLMap: no injectable parameters · security jobs ≈ 83 % of CI runner time (E7).
 
 ## 5. Tech stack
 
@@ -110,12 +127,16 @@ OWASP ZAP 0 high / 0 medium / 0 low · SQLMap: no injectable parameters, 143 pay
 | Database | MySQL 8.4 (SQLite for quick local runs and tests) |
 | Version control | Git, GitHub (Git Flow) |
 | Containers | Docker, Docker Compose, Nginx |
-| CI/CD | GitHub Actions |
-| Security | Gitleaks, Bandit, SonarQube (optional), pip-audit, Trivy, Syft, OWASP ZAP, SQLMap |
-| Monitoring | Prometheus, Grafana |
-| Cloud & IaC | AWS (EC2, VPC, IAM, EKS, RDS, ECR, KMS), Terraform |
+| CI/CD | GitHub Actions (executed), Jenkins (`Jenkinsfile`, alternative) |
+| Security | Gitleaks, Bandit, SonarQube (optional), pip-audit, OWASP Dependency-Check (optional), Trivy, Syft, OWASP ZAP, SQLMap |
+| Release gating | Policy-as-code (`policy/security-gates.yml`), risk acceptances with expiry |
+| Monitoring | Prometheus, Grafana (provisioned dashboard) |
+| Logging | Fluent Bit, Elasticsearch, Kibana |
+| SIEM & runtime | Wazuh (manager, custom correlation rules), Falco (modern eBPF) |
+| Cloud & IaC | AWS (EC2, VPC, IAM, EKS, RDS, ECR, KMS, Elastic Beanstalk, CloudFront, SNS, S3), Terraform, LocalStack (local SNS) |
+| Configuration management | Puppet 8 (Hiera per environment) |
 | Orchestration | Kubernetes, Kustomize, External Secrets |
-| Planned | Fluent Bit, Elasticsearch, Kibana, Wazuh, Falco, Suricata |
+| Proposed | Suricata (network IDS) |
 
 ---
 
@@ -128,12 +149,13 @@ Install [Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/
 ```bash
 gh repo clone chiragyadav050/sentinelstack     # or: git clone https://github.com/chiragyadav050/sentinelstack.git
 cd sentinelstack
-./scripts/deploy_on_mac.sh
+./scripts/deploy_on_mac.sh            # app + Nginx + MySQL + Prometheus + Grafana
+./scripts/deploy_on_mac.sh siem       # ... plus Fluent Bit, Elasticsearch, Kibana, Wazuh and Falco
 ```
 
-The script starts Docker if needed, creates `.env` with random secrets, picks a free port, builds and starts
-Nginx + app + MySQL + Prometheus + Grafana, loads demo data, checks health, opens the browser and prints the
-admin login. Other commands:
+The script starts Docker if needed, creates `.env` with random secrets, picks a free port, builds and starts the
+stack, loads demo data, checks health, configures Kibana, opens the browser and prints every URL and the admin
+login. Other commands:
 
 | Command | What it does |
 |---|---|
@@ -141,9 +163,18 @@ admin login. Other commands:
 | `./scripts/deploy_on_mac.sh status` | show containers and the URL |
 | `./scripts/deploy_on_mac.sh logs` | follow the app logs |
 | `./scripts/deploy_on_mac.sh stop` | stop everything (data is kept) |
+| `./scripts/deploy_on_mac.sh wipe` | delete all SentinelStack containers and data volumes (asks first) |
 
 Options: `SEED_ADMIN_PASSWORD='<password>' ./scripts/deploy_on_mac.sh` to choose the admin password on first run;
-`NO_MONITORING=1` to skip Prometheus and Grafana.
+`NO_MONITORING=1` to skip Prometheus and Grafana. The SIEM profile needs about 3 GB of Docker memory and ~6 GB
+of free disk for its images.
+
+| Service | URL |
+|---|---|
+| SentinelStack (via Nginx) | http://localhost:8080 (or the port printed by the script) |
+| Grafana (dashboard: *SentinelStack - Security & Application Overview*) | http://127.0.0.1:3000 |
+| Prometheus (alerts at `/alerts`) | http://127.0.0.1:9090 |
+| Kibana SIEM dashboard | http://127.0.0.1:5601/app/dashboards#/view/ss-siem-dashboard |
 
 ### Option A: fastest (no Docker, uses SQLite)
 
@@ -155,42 +186,31 @@ python scripts/seed.py                       # demo employees + 12 hours of past
 python run.py                                # open http://127.0.0.1:5000  → login: admin / <your password>
 ```
 
-### Option B: full stack with Docker (Nginx + App + MySQL + monitoring)
+### Option B: Docker Compose by hand
 
 ```bash
-cd sentinelstack
-cp .env.example .env                               # then put real random values in .env
-docker compose --profile monitoring up -d --build  # app: http://localhost:8080
-docker compose exec app python scripts/seed.py     # admin password = SEED_ADMIN_PASSWORD from .env
+cp .env.example .env                                                     # then put real random values in .env
+docker compose --profile monitoring up -d --build                        # app: http://localhost:8080
+docker compose --profile monitoring --profile siem up -d --build         # + logging, SIEM, runtime security
+bash scripts/siem_setup.sh                                               # Kibana data views + dashboard
+docker compose exec app python scripts/seed.py                           # admin password = SEED_ADMIN_PASSWORD
 ```
-
-| Service | URL |
-|---|---|
-| SentinelStack (via Nginx) | http://localhost:8080 |
-| Prometheus (alerts at `/alerts`) | http://127.0.0.1:9090 |
-| Grafana | http://127.0.0.1:3000 |
-
-> **OneDrive note (Windows):** Docker Desktop's builder can fail with `invalid file request` when the project is in
-> a OneDrive-synced folder. Build from a copy outside OneDrive (`docker build -t sentinelstack:0.5.1 .`), then run
-> `docker compose --profile monitoring up -d --no-build`.
-
----
 
 ## 7. Demo: see the security working
 
+The full presenter script (what to click, what to say, fallbacks) is **[docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md)**.
+Short version:
+
 1. Log in as `admin` (do this **first**: the brute-force test below rate-limits your IP).
-2. Go to **Employees** and search for `' OR 1=1 --` → you get **403 Request blocked**.
-3. In a terminal, attack the app on purpose (localhost only):
-   ```bash
-   python scripts/simulate_attacks.py --base http://127.0.0.1:8080   # use :5000 for Option A
-   ```
-   SQL injection, XSS and path traversal are **BLOCKED**; the brute-force attempts are rejected, then rate-limited.
-4. Open **Security Center**: the new attacks are listed with time, severity, source IP and payload.
-5. Open **CI/CD Pipeline** to see the results of all 9 security gates.
-
-Reset the demo at any time with `python scripts/seed.py` (or `docker compose exec app python scripts/seed.py`).
-
----
+2. **Employees** → search `' OR 1=1 --` → **403 Request blocked** by the in-app WAF.
+3. Attack the app on purpose (localhost only): `python3 scripts/simulate_attacks.py --base http://127.0.0.1:8080`
+   (run it twice within 2 minutes to trigger Wazuh's "automated SQL-injection scan" correlation).
+4. **Security Center** → the attacks with time, severity, source IP and payload.
+5. **Grafana** → attack and request panels move; **Prometheus** `/alerts` → `AttackSpike`.
+6. `docker compose exec app sh -c id` → **Falco** flags an unexpected process in the app container.
+7. **Kibana** SIEM dashboard → Wazuh alerts (MITRE ATT&CK), correlated incidents, Falco, WAF and Nginx in one place.
+8. **CI/CD Pipeline** page → 9 gate results, the **promotion matrix** (PROD blocked by 44 HIGH CVEs) and E7 overhead.
+9. Cloud layer: `./scripts/sns_demo.sh` (SNS on LocalStack) and `./scripts/puppet_demo.sh qa` (Puppet, idempotent).
 
 ## 8. Security pipeline
 
@@ -220,7 +240,7 @@ Reports are written to `reports/`; `reports/summary.json` feeds the **CI/CD Pipe
 ## 9. Tests
 
 ```bash
-pytest -q     # 27 tests: auth, CRUD, REST API, WAF detection, lockout, alerting, headers, RBAC, open redirect
+pytest -q     # 131 tests: auth, CRUD, REST API, WAF, lockout, alerting, SNS, headers, RBAC, release gates, E7, metrics
 ```
 
 ---
@@ -267,35 +287,40 @@ sentinelstack/
 │   ├── api.py                REST API /api/v1
 │   ├── forms.py              form validation (password policy, email)
 │   ├── metrics.py            Prometheus counters + /metrics
-│   ├── pipeline.py           reads reports/summary.json for the pipeline page
+│   ├── pipeline.py           reads summary / promotion / overhead reports for the pipeline page
+│   ├── gates.py              release-gate engine (policy-as-code, stdlib only)
 │   ├── security/             detector (WAF rules) · events (logging) · bruteforce · alerts · headers
 │   ├── templates/            HTML pages (Jinja2)
 │   └── static/               CSS, JS, Chart.js
-├── tests/                    pytest suite (27 tests)
-├── scripts/                  seed · simulate_attacks · run_security_scans · run_dast · summarize_reports · deploy/destroy EC2
+├── tests/                    pytest suite (131 tests)
+├── scripts/                  deploy_on_mac · seed · simulate_attacks · run_security_scans · run_dast · summarize_reports
+│                             gate_check · measure_pipeline_overhead · siem_setup · sns_demo · puppet_demo · package_eb · deploy/destroy EC2
+├── policy/                   security-gates.yml (per-environment release policy)
 ├── .github/workflows/        DevSecOps pipeline
 ├── nginx/                    reverse-proxy configuration
-├── monitoring/               Prometheus config + alert rules, Grafana datasource
-├── infra/terraform/ec2/      Phase 6: EC2 deployment
+├── monitoring/               Prometheus config + alert rules, Grafana datasource + dashboard
+├── logging/                  Fluent Bit pipeline, Kibana saved objects
+├── siem/                     Wazuh manager (Dockerfile, ossec.conf, correlation rules), Falco rules
+├── config-management/puppet/ Puppet module + Hiera data per environment
+├── deploy/localstack/        LocalStack init (SNS topic + SQS subscriber) for the SNS demo
+├── infra/terraform/ec2/      Phase 6: EC2 deployment (QA)
+├── infra/terraform/aws-eb/   Elastic Beanstalk + CloudFront + SNS (PRE-PROD, CAD brief)
 ├── infra/terraform/          Phases 7-8: VPC, EKS, IAM, KMS, RDS, ECR
 ├── k8s/                      Kubernetes base + overlays (dev, qa, preprod, prod)
-├── reports/summary.json      latest security pipeline summary
+├── reports/                  summary.json · promotion.json (gate decisions) · overhead.json (E7)
+├── Jenkinsfile               alternative CI orchestrator (not executed)
 ├── Dockerfile · docker-compose.yml · requirements*.txt · .env.example
-└── docs/LEARNING_GUIDE.md    beginner's guide to everything above
+└── docs/                     LEARNING_GUIDE · DEMO_RUNBOOK · SECURITY_GATES · CLOUD_DEPLOYMENT
 ```
 
 ---
 
 ## 13. Roadmap
 
-- **Phase 6:** run `deploy_ec2.sh` once the AWS account is verified
-- **Phases 7-8:** apply the EKS Terraform, deploy with `kubectl apply -k k8s/overlays/<env>`, promote dev → qa → preprod → prod
-- **Phase 9:** Grafana dashboards (CPU, memory, requests, errors, attacks)
-- **Phase 10:** Fluent Bit → Elasticsearch → Kibana, Wazuh SIEM rules for the JSON security log
-- **Phase 11:** Falco (container runtime) and Suricata (network IDS)
-- **Phase 12:** threat model, sequence diagrams, demo video, final report
+- Deploy for real once an AWS account is available: `scripts/deploy_ec2.sh` (QA), `terraform apply` in
+  `infra/terraform/aws-eb` (PRE-PROD, see [docs/CLOUD_DEPLOYMENT.md](docs/CLOUD_DEPLOYMENT.md)), EKS (PROD)
+- Run Fluent Bit and Falco as Kubernetes DaemonSets on EKS; Wazuh agents on the EC2 / Beanstalk hosts
+- Suricata network IDS feeding Wazuh
+- Fix or formally risk-accept the 44 HIGH base-image CVEs so the PROD gate can pass
+- Image signing (cosign) and SBOM attestation; threat model and final report
 
----
-
-*Academic project for UPES. Attack tools in this repository (`simulate_attacks.py`, SQLMap, ZAP) are configured to
-target only your own local or deployed SentinelStack instance. Never point them at systems you do not own.*
