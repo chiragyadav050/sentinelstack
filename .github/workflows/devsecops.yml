@@ -178,7 +178,11 @@ jobs:
         env:
           BASE: http://localhost:8000
           ZAP_DOCKER_ARGS: --network host
-        run: bash scripts/run_dast.sh
+        run: |
+          # The ZAP container runs as uid 1000 ('zap'); the runner's checkout belongs to uid 1001.
+          # Without this ZAP scans fine but cannot write zap.json / zap.html (AccessDeniedException).
+          chmod a+w reports
+          bash scripts/run_dast.sh
       - name: Fail on HIGH ZAP findings or a confirmed SQL injection
         run: |
           python -c "import json,sys; s={x['key']:x for x in json.load(open('reports/summary.json'))['stages']}; bad=[k for k in ('zap','sqlmap') if s.get(k,{}).get('status')=='failed']; print(s.get('zap'), s.get('sqlmap')); sys.exit(1 if bad else 0)"

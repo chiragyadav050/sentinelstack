@@ -148,7 +148,7 @@
 
   <rule id="100211" level="12">
     <if_sid>100201</if_sid>
-    <field name="rule">Sensitive file opened</field>
+    <field name="rule">Read sensitive file</field>
     <description>Falco: sensitive file $(output_fields.fd.name) read inside container $(output_fields.container.name)</description>
     <mitre><id>T1003.008</id></mitre>
     <group>container,credential_access,</group>

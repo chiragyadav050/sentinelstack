@@ -48,7 +48,7 @@ Close heavy apps (Chrome tabs, IDEs). Open these tabs in this order:
 | # | Show | Do | Say (SRS mapping) |
 |---|---|---|---|
 | 1 | **GitHub Actions run** | Open the latest run and expand the job list | "Every push runs 9 security gates: Gitleaks, Bandit, pip-audit, tests, Docker build, Trivy, SBOM, ZAP and SQLMap. A failed gate fails the build." (FR Security Scanning, AC2-AC3) |
-| 2 | **App → CI/CD Pipeline page** | Scroll to *Promotion gates* | "The results feed a policy-as-code file. DEV, QA and PRE-PROD are allowed. **PROD is blocked**: Trivy found 44 HIGH CVEs in the Debian base image, and production tolerates zero unless a signed, expiring risk acceptance exists." (AC7, E8, *production uses the strictest policy*) |
+| 2 | **App → CI/CD Pipeline page** | Scroll to *Promotion gates* | "The results feed a policy-as-code file. DEV, QA and PRE-PROD are allowed. **PROD is blocked**: Trivy found 44 HIGH CVEs in the Debian base image, and production tolerates zero unless a signed, expiring risk acceptance exists." (AC7, E8, *production uses the strictest policy*). If the GitHub run shows a higher number (54 on 7 Dec): "new CVEs are published every day, which is why the gate is re-evaluated on every run." |
 | 3 | Same page, **E7 card** | Point at the numbers | "We measured the cost: the security jobs take about 83 % of CI runner time, roughly 5 min instead of 1 min per run. DAST is the most expensive part." (AC10, E7) |
 | 4 | **App → Employees** | Search `' OR 1=1 --` | "The in-app WAF blocks SQL injection with HTTP 403 and records it." (E6) |
 | 5 | **Terminal** | `python3 scripts/simulate_attacks.py --base http://127.0.0.1:8081` (**run it twice**) | "This simulates an attacker: SQLi, XSS, path traversal and brute force. All are blocked, and Nginx rate-limits the login." |
@@ -109,6 +109,7 @@ Details: [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md). Release gates: [SECURITY_GA
 |---|---|
 | Login says "locked" / HTTP 429 | The brute-force demo locked you out (it's working!). `./scripts/deploy_on_mac.sh reset` |
 | App shows **502 Bad Gateway** | `docker compose restart nginx` |
+| Falco shows a container name like `812b…_sentinelstack-app-1` | Cosmetic (the app was recreated). `docker compose restart falco` |
 | Kibana dashboard empty | Set the time range to *Last 24 hours*; run the attack script once more; wait 10 s. |
 | Kibana "not ready" | It needs ~1 min after start. `./scripts/siem_setup.sh` re-imports the dashboard. |
 | Grafana panels empty | Wait 30 s (Prometheus scrapes every 15 s); time range *Last 1 hour*. |

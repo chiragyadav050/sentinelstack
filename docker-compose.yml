@@ -126,6 +126,9 @@ services:
     environment:
       ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
       TELEMETRY_OPTIN: "false"
+      TELEMETRY_ENABLED: "false"
+      # Security is off on purpose for the local demo (Kibana listens on 127.0.0.1 only).
+      XPACK_SECURITY_SHOWINSECURECLUSTERWARNING: "false"
       NODE_OPTIONS: --max-old-space-size=700
     ports:
       - "127.0.0.1:5601:5601"
