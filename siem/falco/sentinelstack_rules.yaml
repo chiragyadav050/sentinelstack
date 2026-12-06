@@ -7,6 +7,10 @@
 - macro: sentinelstack_app_container
   condition: (container.name contains "sentinelstack-app")
 
+# runc sets up every new container (mounts, /etc/hosts...) before the app starts: not an intrusion.
+- macro: sentinelstack_container_setup
+  condition: (proc.name startswith "runc" or proc.cmdline startswith "6 init")
+
 # The app container should only ever run gunicorn/python. Anything else (a shell, curl, apt...)
 # means someone is inside the container: an attacker with RCE or an operator using docker exec.
 - rule: SentinelStack unexpected process in app container
@@ -14,7 +18,7 @@
   condition: >
     spawned_process and sentinelstack_app_container
     and not proc.name in (sentinelstack_app_binaries)
-    and not proc.cmdline startswith "6 init"
+    and not sentinelstack_container_setup
   output: >
     Unexpected process in SentinelStack app container
     (proc=%proc.name cmdline=%proc.cmdline parent=%proc.pname user=%user.name
@@ -27,6 +31,7 @@
   desc: The SentinelStack app container wrote to a file outside /tmp and /app/logs
   condition: >
     open_write and sentinelstack_app_container
+    and not sentinelstack_container_setup
     and not fd.name startswith /tmp/
     and not fd.name startswith /app/logs/
     and not fd.name startswith /dev/
