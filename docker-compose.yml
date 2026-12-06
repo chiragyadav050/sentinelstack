@@ -2,6 +2,8 @@ name: sentinelstack
 
 # Default:   nginx + app + db   (what runs on the EC2 free-tier instance)
 # Local:     docker compose --profile monitoring up -d   (adds Prometheus + Grafana)
+# SIEM:      docker compose --profile monitoring --profile siem up -d
+#            (adds Fluent Bit -> Elasticsearch -> Kibana, Wazuh SIEM and Falco runtime security)
 services:
   nginx:
     image: nginx:1.27-alpine
@@ -25,6 +27,7 @@ services:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
       APP_ENV: ${APP_ENV:-dev}
       APP_VERSION: ${APP_VERSION:-0.5.1}
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus   # sum metrics across gunicorn workers (tmpfs)
     expose: ["8000"]                 # reachable only through nginx / prometheus
     volumes:
       - app-logs:/app/logs           # security.log + alerts.log -> Fluent Bit (Phase 10)
@@ -71,6 +74,7 @@ services:
       - ./monitoring/prometheus/alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
     ports:
       - "127.0.0.1:9090:9090"
+    restart: unless-stopped
     networks: [frontend]
 
   grafana:
@@ -79,19 +83,139 @@ services:
     env_file: .env
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/sentinelstack-overview.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     ports:
       - "127.0.0.1:3000:3000"
     depends_on: [prometheus]
+    restart: unless-stopped
     networks: [frontend]
+
+  # ---------------------------------------------------------------- SIEM profile (Phases 10-11)
+  # Centralized logging: Fluent Bit tails every log source and ships it to Elasticsearch; Kibana searches it.
+  # Security is disabled on this single-node Elasticsearch because it is a local demo that is not
+  # published to the host (only Kibana is, on 127.0.0.1). Production would use TLS + auth.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    profiles: [siem]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    mem_limit: 1100m
+    restart: unless-stopped
+    networks: [observability]
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    profiles: [siem]
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      TELEMETRY_OPTIN: "false"
+      NODE_OPTIONS: --max-old-space-size=700
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:5601/api/status | grep -q '\"level\":\"available\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 60s
+    mem_limit: 1g
+    restart: unless-stopped
+    networks: [observability]
+
+  fluent-bit:
+    image: fluent/fluent-bit:4.0
+    profiles: [siem]
+    volumes:
+      - ./logging/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - ./logging/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
+      - app-logs:/logs/app:ro
+      - nginx-logs:/logs/nginx:ro
+      - wazuh-logs:/logs/wazuh:ro
+      - falco-events:/logs/falco:ro
+      - fluentbit-state:/fluent-bit/state
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    mem_limit: 128m
+    restart: unless-stopped
+    networks: [observability]
+
+  # SIEM: Wazuh manager analyses the app, Nginx and Falco logs with SentinelStack's correlation rules.
+  # Built natively from Wazuh's apt repository (siem/wazuh/Dockerfile): the upstream image is amd64-only.
+  wazuh:
+    build: ./siem/wazuh
+    image: sentinelstack-wazuh:4.12.0
+    profiles: [siem]
+    hostname: wazuh-manager
+    volumes:
+      - ./siem/wazuh/ossec.conf:/var/ossec/etc/ossec.conf:ro              # edit + restart, no rebuild
+      - ./siem/wazuh/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
+      - wazuh-logs:/var/ossec/logs
+      - app-logs:/var/log/sentinelstack:ro
+      - nginx-logs:/var/log/sentinelstack-nginx:ro
+      - falco-events:/var/log/falco:ro
+    mem_limit: 900m
+    restart: unless-stopped
+    networks: [observability]
+
+  # Runtime security: Falco watches system calls (modern eBPF) of every container on the Docker host.
+  falco:
+    image: falcosecurity/falco:0.42.1
+    profiles: [siem]
+    privileged: true          # required to load the eBPF probe
+    pid: host
+    command:
+      - falco
+      - -o
+      - engine.kind=modern_ebpf
+      - -o
+      - json_output=true
+      - -o
+      - file_output.enabled=true
+      - -o
+      - file_output.filename=/var/log/falco/events.json
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - /proc:/host/proc:ro
+      - /etc:/host/etc:ro
+      - ./siem/falco/sentinelstack_rules.yaml:/etc/falco/rules.d/sentinelstack_rules.yaml:ro
+      - falco-events:/var/log/falco
+    mem_limit: 700m
+    restart: unless-stopped
+    network_mode: none
 
 volumes:
   db-data:
   app-logs:
   nginx-logs:
   grafana-data:
+  es-data:
+  wazuh-logs:
+  falco-events:
+  fluentbit-state:
 
 networks:
   frontend:
   backend:
     internal: true
+  observability:
