@@ -1,0 +1,562 @@
+{
+  "schema": "sentinelstack.promotion/v1",
+  "policy_version": "1.0.0",
+  "generated_at": "2026-12-06T20:35:39+00:00",
+  "evaluated_on": "2026-12-06",
+  "summary_generated_at": "07 Oct 2026, 00:13",
+  "metrics": {
+    "secrets": {
+      "value": 0,
+      "source": "gitleaks.findings"
+    },
+    "sast_high": {
+      "value": 0,
+      "source": "bandit.detail"
+    },
+    "sast_medium": {
+      "value": 0,
+      "source": "bandit.detail"
+    },
+    "sca_vulns": {
+      "value": 0,
+      "source": "pip_audit.findings"
+    },
+    "test_failures": {
+      "value": 0,
+      "source": "tests.findings"
+    },
+    "trivy_critical": {
+      "value": 0,
+      "source": "trivy.detail"
+    },
+    "trivy_high": {
+      "value": 44,
+      "source": "trivy.detail"
+    },
+    "zap_high": {
+      "value": 0,
+      "source": "zap.detail"
+    },
+    "zap_medium": {
+      "value": 0,
+      "source": "zap.detail"
+    },
+    "sqlmap_injectable": {
+      "value": 0,
+      "source": "sqlmap.findings"
+    }
+  },
+  "promotion_order": [
+    "dev",
+    "qa",
+    "preprod",
+    "prod"
+  ],
+  "totals": {
+    "allow": 3,
+    "warn": 0,
+    "block": 1
+  },
+  "environments": [
+    {
+      "key": "dev",
+      "label": "DEV",
+      "description": "Developer environment. Only leaked secrets stop a build; everything else is a warning.",
+      "decision": "allow",
+      "exit_code": 0,
+      "fail_closed": false,
+      "reasons": [],
+      "warnings": [],
+      "gates": [
+        {
+          "gate": "secrets",
+          "label": "Hard-coded secrets (Gitleaks)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Hard-coded secrets (Gitleaks): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_high",
+          "label": "SAST high (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST high (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_medium",
+          "label": "SAST medium (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST medium (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sca_vulns",
+          "label": "Vulnerable dependencies (pip-audit)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Vulnerable dependencies (pip-audit): 0 (limit 0)"
+        },
+        {
+          "gate": "test_failures",
+          "label": "Failing tests (pytest)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Failing tests (pytest): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_critical",
+          "label": "Image CRITICAL CVEs (Trivy)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image CRITICAL CVEs (Trivy): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_high",
+          "label": "Image HIGH CVEs (Trivy)",
+          "value": 44,
+          "max": 200,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image HIGH CVEs (Trivy): 44 (limit 200)"
+        },
+        {
+          "gate": "zap_high",
+          "label": "DAST high alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST high alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "zap_medium",
+          "label": "DAST medium alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST medium alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "sqlmap_injectable",
+          "label": "SQL injection points (SQLMap)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SQL injection points (SQLMap): 0 (limit 0)"
+        }
+      ],
+      "blocked_upstream": null,
+      "promotable": true
+    },
+    {
+      "key": "qa",
+      "label": "QA",
+      "description": "Functional testing. Blocks on secrets, failing tests, vulnerable dependencies and high SAST findings.",
+      "decision": "allow",
+      "exit_code": 0,
+      "fail_closed": true,
+      "reasons": [],
+      "warnings": [],
+      "gates": [
+        {
+          "gate": "secrets",
+          "label": "Hard-coded secrets (Gitleaks)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Hard-coded secrets (Gitleaks): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_high",
+          "label": "SAST high (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST high (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_medium",
+          "label": "SAST medium (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST medium (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sca_vulns",
+          "label": "Vulnerable dependencies (pip-audit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Vulnerable dependencies (pip-audit): 0 (limit 0)"
+        },
+        {
+          "gate": "test_failures",
+          "label": "Failing tests (pytest)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Failing tests (pytest): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_critical",
+          "label": "Image CRITICAL CVEs (Trivy)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image CRITICAL CVEs (Trivy): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_high",
+          "label": "Image HIGH CVEs (Trivy)",
+          "value": 44,
+          "max": 100,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image HIGH CVEs (Trivy): 44 (limit 100)"
+        },
+        {
+          "gate": "zap_high",
+          "label": "DAST high alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST high alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "zap_medium",
+          "label": "DAST medium alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST medium alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "sqlmap_injectable",
+          "label": "SQL injection points (SQLMap)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SQL injection points (SQLMap): 0 (limit 0)"
+        }
+      ],
+      "blocked_upstream": null,
+      "promotable": true
+    },
+    {
+      "key": "preprod",
+      "label": "PRE-PROD",
+      "description": "Production rehearsal. Adds blocking runtime gates - critical image CVEs, high DAST alerts and SQL injection.",
+      "decision": "allow",
+      "exit_code": 0,
+      "fail_closed": true,
+      "reasons": [],
+      "warnings": [],
+      "gates": [
+        {
+          "gate": "secrets",
+          "label": "Hard-coded secrets (Gitleaks)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Hard-coded secrets (Gitleaks): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_high",
+          "label": "SAST high (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST high (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_medium",
+          "label": "SAST medium (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST medium (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sca_vulns",
+          "label": "Vulnerable dependencies (pip-audit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Vulnerable dependencies (pip-audit): 0 (limit 0)"
+        },
+        {
+          "gate": "test_failures",
+          "label": "Failing tests (pytest)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Failing tests (pytest): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_critical",
+          "label": "Image CRITICAL CVEs (Trivy)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image CRITICAL CVEs (Trivy): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_high",
+          "label": "Image HIGH CVEs (Trivy)",
+          "value": 44,
+          "max": 50,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image HIGH CVEs (Trivy): 44 (limit 50)"
+        },
+        {
+          "gate": "zap_high",
+          "label": "DAST high alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST high alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "zap_medium",
+          "label": "DAST medium alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "warn",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST medium alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "sqlmap_injectable",
+          "label": "SQL injection points (SQLMap)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SQL injection points (SQLMap): 0 (limit 0)"
+        }
+      ],
+      "blocked_upstream": null,
+      "promotable": true
+    },
+    {
+      "key": "prod",
+      "label": "PROD",
+      "description": "Strictest policy. Every gate blocks; HIGH image CVEs need a documented, unexpired risk acceptance.",
+      "decision": "block",
+      "exit_code": 1,
+      "fail_closed": true,
+      "reasons": [
+        "Image HIGH CVEs (Trivy): 44 found, limit 0; no valid risk acceptance on file"
+      ],
+      "warnings": [],
+      "gates": [
+        {
+          "gate": "secrets",
+          "label": "Hard-coded secrets (Gitleaks)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Hard-coded secrets (Gitleaks): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_high",
+          "label": "SAST high (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST high (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sast_medium",
+          "label": "SAST medium (Bandit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SAST medium (Bandit): 0 (limit 0)"
+        },
+        {
+          "gate": "sca_vulns",
+          "label": "Vulnerable dependencies (pip-audit)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Vulnerable dependencies (pip-audit): 0 (limit 0)"
+        },
+        {
+          "gate": "test_failures",
+          "label": "Failing tests (pytest)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Failing tests (pytest): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_critical",
+          "label": "Image CRITICAL CVEs (Trivy)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "Image CRITICAL CVEs (Trivy): 0 (limit 0)"
+        },
+        {
+          "gate": "trivy_high",
+          "label": "Image HIGH CVEs (Trivy)",
+          "value": 44,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "block",
+          "reason": "Image HIGH CVEs (Trivy): 44 found, limit 0; no valid risk acceptance on file"
+        },
+        {
+          "gate": "zap_high",
+          "label": "DAST high alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST high alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "zap_medium",
+          "label": "DAST medium alerts (ZAP)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "DAST medium alerts (ZAP): 0 (limit 0)"
+        },
+        {
+          "gate": "sqlmap_injectable",
+          "label": "SQL injection points (SQLMap)",
+          "value": 0,
+          "max": 0,
+          "action": "block",
+          "missing": false,
+          "risk_acceptance": null,
+          "status": "pass",
+          "reason": "SQL injection points (SQLMap): 0 (limit 0)"
+        }
+      ],
+      "blocked_upstream": null,
+      "promotable": false
+    }
+  ],
+  "policy_file": "policy/security-gates.yml",
+  "summary_file": "reports/summary.json"
+}
