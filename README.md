@@ -3,8 +3,7 @@
 **An Enterprise DevSecOps Platform for Secure Cloud-Native Application Delivery**
 
 Major Project · B.Tech CSE (Cloud Computing & Virtualization Technology) · University of Petroleum & Energy Studies · 2026
-**Team:** Chirag Yadav (500122577) · Manav Gupta (500122517) · Pranjali Kanda (500122961)
-**Mentor:** Dr. Sandeep Pratap Singh, School of Computer Science
+**Team:** Chirag Yadav (500122577) 
 
 > New to this project? Start with **[docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md)**: a step-by-step explanation of
 > every part of SentinelStack, written for beginners.
